@@ -1,9 +1,8 @@
 name: CI
 
 on:
-  push:
-    branches: [ master ]
-
+  # Экономно: сборка только вручную, чтобы не сжигать бесплатные минуты Actions.
+  # Push в master и новые ветки CI НЕ триггерят.
   workflow_dispatch:
 
 jobs:
