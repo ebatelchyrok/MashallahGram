@@ -61,8 +61,18 @@
   (per-chat `.all`/`.limited`/`.empty`),
   `Peers/ChangePeerNotificationSettings.swift resolvedAreStoriesMuted`,
   `Peers/NotificationExceptionsList.swift` (per-chat исключения + stories).
-- Флаги: `exteraStoriesRowHidden`, `exteraStoriesRowFilter`,
-  `exteraSponsoredHidden`, `exteraSponsoredFilter`, `exteraAdsRestricted`,
-  `exteraAdInfoHidden`, `exteraPremiumUpsellMuted`, `exteraPremiumToastOff`,
-  `exteraReactionPromptsMuted`, `exteraPerChatReactions`,
-  `exteraStoriesMutedPerChat`, `exteraContentFilterExceptions`.
+- Флаги: единый латч `exteraForward` / `exteraTranslator` / `exteraFilters`
+  (`MashallahGates`; тумблеры `Mashallah: Extera ...` в Debug-настройках).
+
+## Реализовано (флаги OFF, сборка не проверена — нужен симулятор)
+
+- SAM-15.1: опциональные поля `hideSender`/`sendWithoutQuote`/`editedCaption`
+  в `ChatInterfaceForwardOptionsState`, `ForwardOptions` и атрибуте
+  (Codable-ключи `ex*`, stock-пейлоады байт-в-байт); 2 gated-ряда в шите;
+  caption-override через `gatedEditedCaption`.
+- SAM-15.2: Extera-ряд в контекстном меню, обход Apple-sheet в
+  `TranslateScreen` (manual-ветка = точка провайдера), per-chat авто
+  (`exteraTranslationAutoChoiceKey` + `ItemCache`, collection 16).
+- SAM-15.3: сторис-строка (`ChatListNodeEntries.storyState`), спонсорка
+  (`AdMessages` display-точка). AdInfoScreen, тосты, per-chat фильтры —
+  фаза 2.
