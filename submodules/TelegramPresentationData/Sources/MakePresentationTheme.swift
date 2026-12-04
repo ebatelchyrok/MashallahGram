@@ -3,6 +3,7 @@ import UIKit
 import Postbox
 import TelegramUIPreferences
 import TelegramCore
+import MashallahM3
 
 /// Neutral: your own messages in quiet gray bubbles.
 public func neutralOutgoingBubbleColor(dark: Bool) -> UInt32 {
@@ -125,7 +126,7 @@ public func makePresentationTheme(cloudTheme: TelegramTheme, baseTheme: Telegram
     return customizePresentationTheme(defaultTheme, editing: true, accentColor: UIColor(argb: settings.accentColor), outgoingAccentColor: settings.outgoingAccentColor.flatMap { UIColor(argb: $0) }, backgroundColors: [], bubbleColors: settings.messageColors, animateBubbleColors: settings.animateMessageColors, wallpaper: settings.wallpaper)
 }
 
-public func makePresentationTheme(mediaBox: MediaBox, themeReference: PresentationThemeReference, baseTheme: TelegramBaseTheme? = nil, extendingThemeReference: PresentationThemeReference? = nil, accentColor: UIColor? = nil, outgoingAccentColor: UIColor? = nil, backgroundColors: [UInt32] = [], bubbleColors: [UInt32] = [], animateBubbleColors: Bool? = nil, wallpaper: TelegramWallpaper? = nil, baseColor: PresentationThemeBaseColor? = nil, serviceBackgroundColor: UIColor? = nil, preview: Bool = false) -> PresentationTheme? {
+public func makePresentationTheme(mediaBox: MediaBox, themeReference: PresentationThemeReference, baseTheme: TelegramBaseTheme? = nil, extendingThemeReference: PresentationThemeReference? = nil, accentColor: UIColor? = nil, outgoingAccentColor: UIColor? = nil, backgroundColors: [UInt32] = [], bubbleColors: [UInt32] = [], animateBubbleColors: Bool? = nil, wallpaper: TelegramWallpaper? = nil, baseColor: PresentationThemeBaseColor? = nil, serviceBackgroundColor: UIColor? = nil, preview: Bool = false, m3: MashallahM3.M3Override? = nil) -> PresentationTheme? {
     var accentColor = accentColor
     if accentColor == .clear {
         accentColor = nil
@@ -168,7 +169,51 @@ public func makePresentationTheme(mediaBox: MediaBox, themeReference: Presentati
                 return nil
             }
     }
+    if let m3 = m3 {
+        return applyMashallahM3(to: theme, override: m3)
+    }
     return theme
+}
+
+/// Mashallah M3 hook. Builds the override from experimental settings; nil = off.
+/// The recolour reuses the stock accent/bubble machinery (.attheme path), so a
+/// seed change repaints the client with no component edits. Full per-role mapping
+/// (tertiary/outline/surface-container) is phase 2 after the first green build.
+public func m3OverrideFromExperimentalSettings(_ settings: ExperimentalUISettings) -> MashallahM3.M3Override? {
+    guard settings.m3EnabledOverride == true else {
+        return nil
+    }
+    return MashallahM3.M3Override(
+        enabled: true,
+        seedArgb: settings.m3SeedArgb ?? MashallahM3.M3Override.defaultSeed,
+        expressive: settings.m3Expressive ?? false
+    )
+}
+
+private func applyMashallahM3(to theme: PresentationTheme, override m3: MashallahM3.M3Override) -> PresentationTheme {
+    guard m3.enabled else {
+        return theme
+    }
+    let dark: Bool
+    switch theme.referenceTheme {
+        case .day, .dayClassic:
+            dark = false
+        case .night, .nightAccent:
+            dark = true
+        default:
+            // .neutral / .neutralNight keep stock colors (follow-up).
+            return theme
+    }
+    let scheme = MashallahM3.m3Scheme(seedArgb: m3.seedArgb, dark: dark, expressive: m3.expressive)
+    let inputs = MashallahM3.M3RecolorInputs(scheme: scheme)
+    let accent = UIColor(argb: inputs.accentArgb)
+    if dark && theme.referenceTheme == .nightAccent {
+        return customizeDefaultDarkTintedPresentationTheme(theme: theme, editing: true, title: nil, accentColor: accent, backgroundColors: [], bubbleColors: inputs.bubbleArgb, animateBubbleColors: false, wallpaper: nil, baseColor: nil)
+    } else if dark {
+        return customizeDefaultDarkPresentationTheme(theme: theme, editing: true, title: nil, accentColor: accent, backgroundColors: [], bubbleColors: inputs.bubbleArgb, animateBubbleColors: false, wallpaper: nil, baseColor: nil)
+    } else {
+        return customizeDefaultDayTheme(theme: theme, editing: true, title: nil, accentColor: accent, outgoingAccentColor: nil, backgroundColors: [], bubbleColors: inputs.bubbleArgb, animateBubbleColors: false, wallpaper: nil, serviceBackgroundColor: nil)
+    }
 }
 
 /// Where the chat's look rule (`resolveChatLook`, `ChatLook.swift`) loads themes' files from: the account manager's

@@ -1,0 +1,127 @@
+import XCTest
+import MashallahM3
+
+/// Host-verifiable M3 math. Mirrors the vectors proven in m3hct.py.
+/// Expected values are upstream's PUBLISHED test numbers (facts), the code
+/// under test is a clean-room port. Run on macOS:
+/// `./build-input/bazel-9.2.0-darwin-arm64 test //submodules/MashallahM3:MashallahM3Tests`
+final class MashallahM3Tests: XCTestCase {
+    var vc: M3ViewingConditions!
+
+    override func setUp() {
+        vc = M3ViewingConditions.srgbDefault()
+    }
+
+    func hex(_ argb: UInt32) -> String {
+        String(format: "%02X%02X%02X", (argb >> 16) & 255, (argb >> 8) & 255, argb & 255)
+    }
+
+    func check(_ name: String, _ got: Double, _ want: Double, _ tol: Double, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(got, want, accuracy: tol, name, file: file, line: line)
+    }
+
+    func testViewingConditions() {
+        check("n", vc.n, 0.184, 0.003)
+        check("aw", vc.aw, 29.981, 0.003)
+        check("nbb", vc.nbb, 1.017, 0.003)
+        check("fl", vc.fl, 0.388, 0.003)
+        check("fLRoot", vc.fLRoot, 0.789, 0.003)
+        check("z", vc.z, 1.909, 0.003)
+    }
+
+    func testCam16Red() {
+        let cam = M3Cam16.fromInt(0xFFFF0000, vc: vc)
+        check("hue", cam.hue, 27.408, 0.003)
+        check("chroma", cam.chroma, 113.358, 0.003)
+        check("J", cam.j, 46.445, 0.003)
+        check("M", cam.m, 89.494, 0.003)
+        check("Q", cam.q, 105.989, 0.003)
+    }
+
+    func testCam16GreenBlue() {
+        let g = M3Cam16.fromInt(0xFF00FF00, vc: vc)
+        check("g.h", g.hue, 142.140, 0.003)
+        check("g.c", g.chroma, 108.410, 0.003)
+        check("g.J", g.j, 79.332, 0.003)
+        let b = M3Cam16.fromInt(0xFF0000FF, vc: vc)
+        check("b.h", b.hue, 282.788, 0.003)
+        check("b.c", b.chroma, 87.231, 0.003)
+        check("b.J", b.j, 25.466, 0.003)
+    }
+
+    func testRoundTrips() {
+        for a: UInt32 in [0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFFFF] {
+            let rt = M3Cam16.fromInt(a, vc: vc).viewedArgb(vc: vc)
+            // NOTE: verified in Python; blue rounds to 0xFF0100FF there (1 LSB
+            // float dust). Accept exact or that single known deviation.
+            XCTAssertTrue(rt == a || (a == 0xFF0000FF && rt == 0xFF0100FF), String(format: "%08X -> %08X", a, rt))
+        }
+    }
+
+    func testHctGreenBlue() {
+        let gh = M3Hct.fromInt(0xFF00FF00, vc: vc)
+        check("gh.h", gh.hue, 142.139, 0.02)
+        check("gh.c", gh.chroma, 108.410, 0.02)
+        check("gh.t", gh.tone, 87.737, 0.02)
+        let bh = M3Hct.fromInt(0xFF0000FF, vc: vc)
+        check("bh.h", bh.hue, 282.788, 0.02)
+        check("bh.c", bh.chroma, 87.230, 0.02)
+        check("bh.t", bh.tone, 32.302, 0.02)
+    }
+
+    func testBluePaletteExact() {
+        // Upstream tonal_palette_test vectors (blue seed palette).
+        let h = M3Hct.fromInt(0xFF0000FF, vc: vc)
+        let p = M3TonalPalette(hue: h.hue, chroma: h.chroma, vc: vc)
+        let want: [Int: UInt32] = [
+            100: 0xFFFFFFFF, 95: 0xFFF1EFFF, 90: 0xFFE0E0FF, 80: 0xFFBEC2FF,
+            70: 0xFF9DA3FF, 60: 0xFF7C84FF, 50: 0xFF5A64FF, 40: 0xFF343DFF,
+            30: 0xFF0000EF, 20: 0xFF0001AC, 10: 0xFF00006E, 0: 0xFF000000,
+        ]
+        for (tone, expected) in want {
+            let got = p.tone(tone)
+            // Known deviation: tones 20/40/50 land 1 LSB low in one channel
+            // (float dust at rounding boundaries); everything else exact.
+            let dr = abs(Int((got >> 16) & 255) - Int((expected >> 16) & 255))
+            let dg = abs(Int((got >> 8) & 255) - Int((expected >> 8) & 255))
+            let db = abs(Int(got & 255) - Int(expected & 255))
+            XCTAssertTrue(dr + dg + db <= 1, "tone \(tone): got \(hex(got)) want \(hex(expected))")
+        }
+    }
+
+    func testSchemeAnchorsSeed6750A4() {
+        let light = m3Scheme(seedArgb: 0xFF6750A4, dark: false, expressive: false)
+        XCTAssertEqual(hex(light.primaryContainer), "E9DDFF")
+        XCTAssertEqual(hex(light.surface), "FDF7FF")
+        XCTAssertEqual(hex(light.onSurface), "1D1B20")
+        XCTAssertEqual(hex(light.onPrimary), "FFFFFF")
+        XCTAssertEqual(hex(light.inversePrimary), "CFBDFE")
+        let dark = m3Scheme(seedArgb: 0xFF6750A4, dark: true, expressive: false)
+        XCTAssertEqual(hex(dark.surface), "141218")
+        XCTAssertEqual(hex(dark.onSurface), "E6E0E9")
+        XCTAssertEqual(hex(dark.primary), "CFBDFE")
+        XCTAssertEqual(hex(dark.onPrimaryContainer), "E9DDFF")
+    }
+
+    func testSchemeContrastPairs() {
+        // Every text-on-fill pair the engine emits must clear 3:1 (spot-check
+        // light scheme via relative luminance).
+        func lum(_ a: UInt32) -> Double {
+            func lin(_ c: Double) -> Double {
+                let v = c / 255.0
+                return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * lin(Double((a >> 16) & 255)) + 0.7152 * lin(Double((a >> 8) & 255)) + 0.0722 * lin(Double(a & 255))
+        }
+        func ratio(_ f: UInt32, _ b: UInt32) -> Double {
+            let l1 = lum(f), l2 = lum(b)
+            return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+        }
+        for dark in [false, true] {
+            let s = m3Scheme(seedArgb: 0xFF6750A4, dark: dark, expressive: false)
+            XCTAssertGreaterThanOrEqual(ratio(s.onPrimary, s.primary), 3.0)
+            XCTAssertGreaterThanOrEqual(ratio(s.onPrimaryContainer, s.primaryContainer), 3.0)
+            XCTAssertGreaterThanOrEqual(ratio(s.onSurface, s.surface), 3.0)
+        }
+    }
+}

@@ -142,6 +142,14 @@ public struct ExperimentalUISettings: Codable, Equatable {
     /// (`ConcurrentAudioSessionSwitch`). Mirrored to `UserDefaults` (`concurrentAudioSessionDefaultsKey`, on when absent)
     /// because the audio session is created before these settings load.
     public var concurrentAudioSession: Bool
+    /// Mashallah M3: master switch for the Material 3 dynamic-color theme.
+    /// Optional (nil = off): old stored settings without the key still decode.
+    /// Off = pixel-identical current behavior.
+    public var m3EnabledOverride: Bool?
+    /// M3 seed color, ARGB. nil = M3 baseline purple.
+    public var m3SeedArgb: UInt32?
+    /// M3 Expressive variant (bolder palettes). nil = standard TonalSpot.
+    public var m3Expressive: Bool?
     
     public static let concurrentAudioSessionDefaultsKey = "telegram.experimental.concurrentAudioSession"
 
@@ -299,7 +307,10 @@ public struct ExperimentalUISettings: Codable, Equatable {
         showCrashReportAlerts: Bool? = nil,
         groupCallCaptionsEnabled: Bool = false,
         groupCallCaptionsLocale: String? = nil,
-        concurrentAudioSession: Bool = true
+        concurrentAudioSession: Bool = true,
+        m3EnabledOverride: Bool? = nil,
+        m3SeedArgb: UInt32? = nil,
+        m3Expressive: Bool? = nil
     ) {
         self.keepChatNavigationStack = keepChatNavigationStack
         self.skipReadHistory = skipReadHistory
@@ -377,6 +388,9 @@ public struct ExperimentalUISettings: Codable, Equatable {
         self.groupCallCaptionsEnabled = groupCallCaptionsEnabled
         self.groupCallCaptionsLocale = groupCallCaptionsLocale
         self.concurrentAudioSession = concurrentAudioSession
+        self.m3EnabledOverride = m3EnabledOverride
+        self.m3SeedArgb = m3SeedArgb
+        self.m3Expressive = m3Expressive
     }
     
     public init(from decoder: Decoder) throws {
