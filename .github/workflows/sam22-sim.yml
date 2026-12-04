@@ -36,8 +36,9 @@ jobs:
 
     env:
       # Единственный общий кэш Bazel. ВАЖНО: Make.py пробрасывает --disk_cache
-      # только через --cacheDir (без флага кэш-шаг бесполезен).
-      BAZEL_DISK_CACHE: ${{ github.workspace }}/../bazel-disk-cache
+      # только через --cacheDir (без флага кэш-шаг бесполезен). Путь обязан быть
+      # абсолютным без `..`: actions/cache отклоняет `..` при сохранении.
+      BAZEL_DISK_CACHE: ${{ runner.temp }}/bazel-disk-cache
       # Output base Bazel: эфемерный (чистый каждый прогон), персистентность
       # даёт только --cacheDir выше. Job env, а не shell-локалка: шаги Actions —
       # отдельные shell'ы, переменные между ними не живут.
@@ -87,17 +88,16 @@ jobs:
           set -euo pipefail
           python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
 
-      - name: Bazel disk cache
-        uses: actions/cache@v4
+      - name: Restore Bazel disk cache
+        uses: actions/cache/restore@v4
         with:
-          path: ${{ github.workspace }}/../bazel-disk-cache
-          key: bazel-sim-v1-${{ runner.os }}-cache
+          path: ${{ env.BAZEL_DISK_CACHE }}
+          # Точный ключ уникален на прогон и никогда не бьётся: тёплый рестарт
+          # идёт через префикс ниже. Кэш контентно-адресуемый — чужие записи
+          # как хиты не засчитываются.
+          key: bazel-sim-v1-${{ runner.os }}-${{ github.run_id }}
           restore-keys: |
             bazel-sim-v1-${{ runner.os }}-
-          # Сохранять кэш и при красном прогоне: иначе каждая попытка холодная.
-          # Безопасно: disk cache контентно-адресуемый, упавшие action'ы в него
-          # как успехи не попадают — следующий прогон продолжит с тёплого места.
-          save-always: true
 
       - name: Create canonical source directory
         run: |
@@ -148,16 +148,25 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sim-ipa
-          # DSYMs едут тем же артефактом: пригодятся для символикации крашей
-          # без повторного прогона. retention 1 день, минуты не тратит.
-          path: |
-            /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
-            /Users/Shared/telegram-ios/build/artifacts/Telegram.DSYMs.zip
+          # Только IPA: sim-сборка dSYM не эмитит (пустой zip вводил в заблуждение).
+          path: /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
           retention-days: 1
           if-no-files-found: error
+
+      - name: Save Bazel disk cache
+        # Всегда — и при красном: иначе каждая попытка холодная. Ошибка сейва
+        # не должна красить зелёную сборку в красный (кэш — оптимизация, не
+        # артефакт): размер виден в Cost note ниже, молчаливого гниения нет.
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.BAZEL_DISK_CACHE }}
+          key: bazel-sim-v1-${{ runner.os }}-${{ github.run_id }}
 
       - name: Cost note
         if: always()
         run: |
           echo "### SAM22-sim finished" >> $GITHUB_STEP_SUMMARY
           echo "macOS billed x10. Cold: ~470 billed-min (measured 47m). Warm (cache hit): ~60-150 (est). One green run for SAM-22 acceptance." >> $GITHUB_STEP_SUMMARY
+          if [ -d "$BAZEL_DISK_CACHE" ]; then echo "disk cache size: $(du -sh "$BAZEL_DISK_CACHE" | cut -f1)" >> $GITHUB_STEP_SUMMARY; else echo "disk cache: MISSING" >> $GITHUB_STEP_SUMMARY; fi

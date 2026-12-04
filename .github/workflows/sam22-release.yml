@@ -1,0 +1,196 @@
+name: SAM22-release
+
+# Ручная публикация device-сборки в GitHub Releases. ТОЛЬКО sideload
+# (TrollStore / LiveContainer / AltStore): подпись самоподписанная, цепочки
+# Apple нет — через App Store / TestFlight не встанет.
+# Запуск только вручную (workflow_dispatch). Стоимость как холодная сборка
+# (~470 billed-min) при пустом кэше, дальше тёплая.
+# Sim-IPA сюда НЕ публикуется: на айфоне он не запускается в принципе
+# (платформа iOS-simulator vs iOS — см. прогон #47429893702 и ранее).
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (default: device-YYYYMMDD-<sha>)'
+        required: false
+        default: ''
+
+run-name: release ${{ inputs.tag || 'auto' }}
+
+# Релизы никогда не гасят друг друга: двойной триггер ждёт, а не убивает публикацию.
+concurrency:
+  group: sam22-release
+  cancel-in-progress: false
+
+# contents:write нужен ровно здесь: создание релиза + загрузка IPA.
+permissions:
+  contents: write
+
+jobs:
+  device:
+    # Отдельный образ с Xcode 27.x (versions.json пинит 27.1): на macos-15
+    # максимум Xcode 26.3 — сборка там невозможна в принципе.
+    runs-on: xcode-27
+    timeout-minutes: 240
+
+    env:
+      BAZEL_DISK_CACHE: ${{ runner.temp }}/bazel-disk-cache
+      BAZEL_USER_ROOT: /private/var/tmp/_bazel_containerhost
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+          # Полная история нужна BUILD_NUMBER (= rev-list --count).
+          fetch-depth: '0'
+
+      - name: Set active Xcode path
+        run: |
+          set -euo pipefail
+          XCODE_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])')
+          XCODE_MAJOR="${XCODE_VERSION%%.*}"
+          if [ -d "/Applications/Xcode_${XCODE_VERSION}.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          else
+            CANDIDATE=$(ls -d /Applications/Xcode_${XCODE_MAJOR}.*.app 2>/dev/null | sort -V | tail -1 || true)
+            if [ -n "$CANDIDATE" ]; then
+              echo "::warning::Pinned Xcode $XCODE_VERSION missing, using $CANDIDATE instead"
+              sudo xcode-select -s "$CANDIDATE/Contents/Developer"
+            else
+              echo "No Xcode $XCODE_MAJOR.x on this image, available:"; ls /Applications | grep -i xcode || true
+              exit 1
+            fi
+          fi
+          xcodebuild -version
+
+      - name: Generate config from secrets
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          set -euo pipefail
+          test -n "$TELEGRAM_API_ID" || { echo "TELEGRAM_API_ID secret empty"; exit 1; }
+          test -n "$TELEGRAM_API_HASH" || { echo "TELEGRAM_API_HASH secret empty"; exit 1; }
+          # Device-лейн тоже на upstream-identity: офлайн-профили привязаны к
+          # C67CF9S4VU.ph.telegra.Telegraph; форк-бандл — только будущему
+          # store-лейну с платным Apple Developer.
+          jq '.api_id=$ENV.TELEGRAM_API_ID | .api_hash=$ENV.TELEGRAM_API_HASH | .bundle_id="ph.telegra.Telegraph" | .team_id="C67CF9S4VU"' \
+            build-system/appstore-configuration.json > /tmp/mashallah-config.json
+          test "$(jq -r .bundle_id /tmp/mashallah-config.json)" = "ph.telegra.Telegraph" || { echo "unexpected bundle_id"; exit 1; }
+
+      - name: Import fake codesigning certificates
+        run: |
+          set -euo pipefail
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+
+      - name: Restore Bazel disk cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.BAZEL_DISK_CACHE }}
+          key: bazel-device-v1-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            bazel-device-v1-${{ runner.os }}-
+            bazel-sim-v1-${{ runner.os }}-
+
+      - name: Create canonical source directory
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /Users/Shared
+          cp -R "$GITHUB_WORKSPACE" /Users/Shared/
+          mv "/Users/Shared/$(basename $GITHUB_WORKSPACE)" /Users/Shared/telegram-ios
+
+      - name: Host unit tests (fail fast)
+        run: |
+          set -euo pipefail
+          SOURCE_DIR=/Users/Shared/telegram-ios
+          mkdir -p "$BAZEL_DISK_CACHE"
+          cd $SOURCE_DIR
+          python3 -u build-system/Make/Make.py \
+            --bazelUserRoot="$BAZEL_USER_ROOT" \
+            --cacheDir="$BAZEL_DISK_CACHE" \
+            test \
+            --configurationPath=/tmp/mashallah-config.json \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --target=//submodules/MashallahM3:MashallahM3Tests \
+            --target=//submodules/MashallahGates:MashallahGatesTests
+
+      - name: Check verification profiles
+        # build-system/verify-profiles: предсгенерированы локально
+        # (tools/make-verify-profiles.py) из свежих fake-профилей: внутри
+        # самоподписанный серт (совпадает с установленным шагом выше, codesign
+        # находит identity), даты до 2029. Генерация на раннере не нужна и не
+        # используется: ей требуется macOS openssl с legacy-PBE.
+        run: |
+          set -euo pipefail
+          cd /Users/Shared/telegram-ios
+          test -f build-system/verify-profiles/Telegram.mobileprovision || { echo "verify-profiles missing"; exit 1; }
+          python3 -c "import subprocess,plistlib,datetime,sys
+          raw = subprocess.run(['openssl','smime','-inform','der','-verify','-noverify','-in','build-system/verify-profiles/Telegram.mobileprovision'],capture_output=True,check=True).stdout
+          d = plistlib.loads(raw)
+          exp = d['ExpirationDate']
+          exp = exp if exp.tzinfo else exp.replace(tzinfo=datetime.timezone.utc)
+          now = datetime.datetime.now(datetime.timezone.utc)
+          assert d['Entitlements']['application-identifier'] == 'C67CF9S4VU.ph.telegra.Telegraph', d
+          assert exp > now, exp
+          print('verify-profiles OK, Telegram.mobileprovision valid until', d['ExpirationDate'])"
+
+      - name: Build device IPA
+        run: |
+          set -euo pipefail
+          SOURCE_DIR=/Users/Shared/telegram-ios
+          mkdir -p "$BAZEL_DISK_CACHE"
+          cd $SOURCE_DIR
+          BUILD_NUMBER_OFFSET="$(cat build_number_offset)"
+          COMMIT_COUNT=$(git rev-list --count HEAD)
+          BUILD_NUMBER="$(($COMMIT_COUNT+$BUILD_NUMBER_OFFSET))"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> $GITHUB_ENV
+          python3 -u build-system/Make/Make.py \
+            --bazelUserRoot="$BAZEL_USER_ROOT" \
+            --cacheDir="$BAZEL_DISK_CACHE" \
+            build \
+            --configurationPath=/tmp/mashallah-config.json \
+            --codesigningInformationPath=build-system/verify-profiles \
+            --configuration=debug_arm64 \
+            --buildNumber="$BUILD_NUMBER" \
+            --outputBuildArtifactsPath=build/artifacts-device
+
+      - name: Save Bazel disk cache
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.BAZEL_DISK_CACHE }}
+          key: bazel-device-v1-${{ runner.os }}-${{ github.run_id }}
+
+      - name: Publish GitHub Release
+        run: |
+          set -euo pipefail
+          cd /Users/Shared/telegram-ios
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="device-$(date +%Y%m%d)-$(git rev-parse --short HEAD)"
+          fi
+          echo "TAG=$TAG"
+          test -f build/artifacts-device/Telegram.ipa || { echo "IPA missing, not publishing"; exit 1; }
+          NOTES="$(printf '%s\n' \
+            'MashallahGram device build for sideloading (TrollStore / LiveContainer / AltStore).' \
+            'Signed with the fork self-signed identity — no Apple Developer chain, will NOT install via App Store / TestFlight.' \
+            'Bundle ph.telegra.Telegraph (upstream identity, required by the offline profiles).' \
+            'Debug build. Push: Bark worker (SAM-10/20/21), not APNs.' \
+            "Commit $GITHUB_SHA, build $BUILD_NUMBER.")"
+          gh release create "$TAG" --target "$GITHUB_SHA" \
+            --title "MashallahGram $TAG" --notes "$NOTES" \
+            build/artifacts-device/Telegram.ipa
+          if [ -f build/artifacts-device/Telegram.DSYMs.zip ]; then
+            gh release upload "$TAG" build/artifacts-device/Telegram.DSYMs.zip
+          else
+            echo "no DSYMs emitted, skipping"
+          fi
+
+      - name: Cost note
+        if: always()
+        run: |
+          echo "### SAM22-release finished" >> $GITHUB_STEP_SUMMARY
+          echo "macOS billed x10. Cold device build ~500-700 billed-min (est), warm less." >> $GITHUB_STEP_SUMMARY
+          if [ -d "$BAZEL_DISK_CACHE" ]; then echo "disk cache size: $(du -sh "$BAZEL_DISK_CACHE" | cut -f1)" >> $GITHUB_STEP_SUMMARY; else echo "disk cache: MISSING" >> $GITHUB_STEP_SUMMARY; fi
