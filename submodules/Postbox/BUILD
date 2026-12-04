@@ -73,6 +73,7 @@ swift_library(
         "-warnings-as-errors",
     ],
     deps = [
+        "//submodules/MashallahGates:MashallahGates",
         "//submodules/Crc32:Crc32",
     	"//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
     	"//submodules/sqlcipher:sqlcipher",

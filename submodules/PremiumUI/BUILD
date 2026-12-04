@@ -61,6 +61,7 @@ swift_library(
         ":PremiumUIBundle",
     ],
     deps = [
+        "//submodules/MashallahGates:MashallahGates",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
         "//submodules/Display:Display",
