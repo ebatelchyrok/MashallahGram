@@ -375,10 +375,10 @@ public final class Transaction {
         return self.postbox?.recentlyEditedMessages.edit(of: id, since: since)
     }
 
-    /// SAM-25 anti-edit history: records `message`, the stored version an edit
+    /// SAM-25 anti-edit history: records `message`, the rendered version an edit
     /// is about to overwrite (in memory, per process; RecentlyEditedMessages.swift).
     /// Gated inside `recordVersion`: OFF returns before touching any state.
-    public func recordMessageVersion(_ message: StoreMessage) {
+    public func recordMessageVersion(_ message: Message) {
         // The record takes no lock: only the Postbox queue reads or writes it.
         assert(self.queue.isCurrent())
         assert(!self.disposed)

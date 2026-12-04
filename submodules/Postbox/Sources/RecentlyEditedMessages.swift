@@ -31,7 +31,9 @@ final class RecentlyEditedMessages {
     }
 
     private struct VersionEntry {
-        let message: StoreMessage
+        // Message (not StoreMessage): the replay's update closure hands us the
+        // rendered previous version, which is also what a history UI will show.
+        let message: Message
         let time: Double
         let sequence: Int
     }
@@ -94,17 +96,15 @@ final class RecentlyEditedMessages {
 
     /// Records `message`, the version an edit is about to overwrite, for the anti-edit history (SAM-25). Only
     /// when `MashallahFeatureGates.antiEdit` is on (OFF by default): OFF returns before touching any state, so
-    /// the default build behaves as if this record did not exist. A message without an id (`.Partial`) is not
-    /// recorded. Keeps the last `defaultVersionCapacity` snapshots of each message; a snapshot expires
-    /// `lifetime` seconds after it was recorded. Past `capacity` snapshots altogether the oldest are dropped:
-    /// for a dropped snapshot the history simply starts later.
-    func recordVersion(_ message: StoreMessage) {
+    /// the default build behaves as if this record did not exist. `Message.id` is always concrete (unlike
+    /// `StoreMessage`'s `.Partial`). Keeps the last `defaultVersionCapacity` snapshots of each message; a snapshot
+    /// expires `lifetime` seconds after it was recorded. Past `capacity` snapshots altogether the oldest are
+    /// dropped: for a dropped snapshot the history simply starts later.
+    func recordVersion(_ message: Message) {
         guard MashallahFeatureGates.antiEdit else {
             return
         }
-        guard case let .Id(id) = message.id else {
-            return
-        }
+        let id = message.id
         let time = self.now()
         self.pruneVersions(at: time)
         let sequence = self.nextSequence
@@ -124,7 +124,7 @@ final class RecentlyEditedMessages {
 
     /// The recorded previous versions of `id`, oldest first, that have not expired. Empty when the anti-edit
     /// history is off (nothing is ever recorded) or when no version of `id` was recorded.
-    func versions(of id: MessageId) -> [StoreMessage] {
+    func versions(of id: MessageId) -> [Message] {
         guard let list = self.versions[id] else {
             return []
         }
