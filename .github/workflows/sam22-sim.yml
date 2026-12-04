@@ -3,8 +3,8 @@ name: SAM22-sim
 # Редкая ручная сборка Этапа 0: simulator IPA как артефакт, БЕЗ релиза.
 # Запуск только вручную (workflow_dispatch). Правило: максимум ОДИН зелёный
 # прогон для приёмки SAM-22, дальше — только почившему апстрим-апдейту.
-# Стоимость: macOS-биллинг x10. Холодный debug_sim_arm64 ~600-1200 billed-min,
-# тёплый (кэш попал) ~60-150. Не запускать для итераций.
+# Стоимость: macOS-биллинг x10. Холодный debug_sim_arm64 ~470 billed-min
+# (замерено), тёплый (кэш попал) ~60-150. Не запускать для итераций.
 
 on:
   workflow_dispatch:
@@ -94,6 +94,10 @@ jobs:
           key: bazel-sim-v1-${{ runner.os }}-cache
           restore-keys: |
             bazel-sim-v1-${{ runner.os }}-
+          # Сохранять кэш и при красном прогоне: иначе каждая попытка холодная.
+          # Безопасно: disk cache контентно-адресуемый, упавшие action'ы в него
+          # как успехи не попадают — следующий прогон продолжит с тёплого места.
+          save-always: true
 
       - name: Create canonical source directory
         run: |
@@ -137,13 +141,18 @@ jobs:
             --configurationPath=/tmp/mashallah-config.json \
             --codesigningInformationPath=build-system/fake-codesigning \
             --configuration=debug_sim_arm64 \
-            --buildNumber="$BUILD_NUMBER"
+            --buildNumber="$BUILD_NUMBER" \
+            --outputBuildArtifactsPath=build/artifacts
 
       - name: Upload simulator IPA
         uses: actions/upload-artifact@v4
         with:
           name: sim-ipa
-          path: /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
+          # DSYMs едут тем же артефактом: пригодятся для символикации крашей
+          # без повторного прогона. retention 1 день, минуты не тратит.
+          path: |
+            /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
+            /Users/Shared/telegram-ios/build/artifacts/Telegram.DSYMs.zip
           retention-days: 1
           if-no-files-found: error
 
@@ -151,4 +160,4 @@ jobs:
         if: always()
         run: |
           echo "### SAM22-sim finished" >> $GITHUB_STEP_SUMMARY
-          echo "macOS billed x10. Cold: ~600-1200 billed-min. Warm (cache hit): ~60-150 billed-min. One green run for SAM-22 acceptance." >> $GITHUB_STEP_SUMMARY
+          echo "macOS billed x10. Cold: ~470 billed-min (measured 47m). Warm (cache hit): ~60-150 (est). One green run for SAM-22 acceptance." >> $GITHUB_STEP_SUMMARY
