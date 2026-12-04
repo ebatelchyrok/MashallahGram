@@ -4,8 +4,12 @@ import TelegramCore
 import TelegramUIPreferences
 import AccountContext
 
-public let maximumNumberOfAccounts = 3
-public let maximumPremiumNumberOfAccounts = 4
+/// MashallahGram: no practical account cap (upstream: 3 / 4 premium).
+/// The server imposes no cap on distinct numbers; the only gates are the two
+/// `canAddAccounts` checks, which now stay true. Kept finite (not .max) so
+/// `count + 1` arithmetic can never overflow.
+public let maximumNumberOfAccounts = 100
+public let maximumPremiumNumberOfAccounts = 100
 
 public func activeAccountsAndPeers(context: AccountContext, includePrimary: Bool = false) -> Signal<((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)]), NoError> {
     let sharedContext = context.sharedContext
