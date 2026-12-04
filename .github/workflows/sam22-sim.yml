@@ -117,7 +117,6 @@ jobs:
             test \
             --configurationPath=/tmp/mashallah-config.json \
             --codesigningInformationPath=build-system/fake-codesigning \
-            --configuration=debug_sim_arm64 \
             --target=//submodules/MashallahM3:MashallahM3Tests \
             --target=//submodules/MashallahGates:MashallahGatesTests
 
