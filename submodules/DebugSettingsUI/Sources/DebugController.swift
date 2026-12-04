@@ -10,6 +10,7 @@ import MtProtoKit
 import MessageUI
 import TelegramPresentationData
 import TelegramUIPreferences
+import MashallahGates
 import ItemListUI
 import PresentationDataUtils
 import OverlayStatusController
@@ -740,6 +741,13 @@ private enum DebugControllerEntry: ItemListNodeEntry {
     case fakeGlass(Bool)
     case forceClearGlass(Bool)
     case debugRipple(Bool)
+    case mashallahGhostMode(Bool)
+    case mashallahAntiDelete(Bool)
+    case mashallahAntiEdit(Bool)
+    case mashallahExteraForward(Bool)
+    case mashallahExteraTranslator(Bool)
+    case mashallahExteraFilters(Bool)
+    case mashallahM3(Bool)
     case inputDecTextBackend(Bool)
     case inputDecEngineEditor(Bool)
     case coreListChatBackend(Bool)
@@ -827,7 +835,7 @@ private enum DebugControllerEntry: ItemListNodeEntry {
             return DebugControllerSection.resetApp.rawValue
         case .experimentsHeader, .keepChatNavigationStack, .skipReadHistory, .alwaysDisplayTyping, .debugRatingLayout, .crashOnSlowQueries, .crashOnMemoryPressure:
             return DebugControllerSection.experiments.rawValue
-        case .crash, .resetBiometricsData, .photoPreview, .knockoutWallpaper, .compressedEmojiCache, .storiesJpegExperiment, .checkSerializedData, .enableQuickReactionSwitch, .experimentalCompatibility, .enableDebugDataDisplay, .fakeGlass, .forceClearGlass, .debugRipple, .inputDecEngineEditor, .coreListChatBackend, .coreListScrollTrace, .respectSystemMicrophone, .useModernVideoMessagePipeline, .videoMessageCameraMode, .browserExperiment, .allForumsHaveTabs, .enableReactionOverrides, .disableReloginTokens, .experimentalCallMute, .groupCallCustomEngine, .callVideoDebugControls, .groupCallScreenShareAsCamera, .groupCallAv1ScreenSharing, .groupCallDredLoss, .callDred, .playerV2, .devRequests, .enableUpdates, .pwa, .enableLocalTranslation, .speechModels, .deleteLocalTranscriptions, .recordDictationAudio, .sendDictationAudio, .testPasscodeMigration, .concurrentAudioSession:
+        case .crash, .resetBiometricsData, .photoPreview, .knockoutWallpaper, .compressedEmojiCache, .storiesJpegExperiment, .checkSerializedData, .enableQuickReactionSwitch, .experimentalCompatibility, .enableDebugDataDisplay, .fakeGlass, .forceClearGlass, .debugRipple, .inputDecEngineEditor, .coreListChatBackend, .coreListScrollTrace, .respectSystemMicrophone, .useModernVideoMessagePipeline, .videoMessageCameraMode, .browserExperiment, .allForumsHaveTabs, .enableReactionOverrides, .disableReloginTokens, .experimentalCallMute, .groupCallCustomEngine, .callVideoDebugControls, .groupCallScreenShareAsCamera, .groupCallAv1ScreenSharing, .groupCallDredLoss, .callDred, .playerV2, .devRequests, .enableUpdates, .pwa, .enableLocalTranslation, .speechModels, .deleteLocalTranscriptions, .recordDictationAudio, .sendDictationAudio, .testPasscodeMigration, .concurrentAudioSession, .mashallahGhostMode, .mashallahAntiDelete, .mashallahAntiEdit, .mashallahExteraForward, .mashallahExteraTranslator, .mashallahExteraFilters, .mashallahM3:
             return DebugControllerSection.experiments.rawValue
         case .inputDecTextBackend, .springSendAnimation, .chatCompanion, .fakeWalletTransfers, .chatMediaEditorLegacy, .insertWidgetConformanceSet, .insertWidgetGames, .mediaGridLegacy, .sharedMediaGridLegacy, .storyLegacyVideoWriter, .chatLegacyVideoWriter, .chatSideListLegacy, .runWidgetStressKit, .showWidgetWalletWindow, .widgetExtensionSelfTest, .widgetsInExtension, .widgetEngine, .openWidgetProfilePage, .profileV2, .chatListLegacy, .settingsV2:
             return DebugControllerSection.experiments.rawValue
@@ -980,6 +988,21 @@ private enum DebugControllerEntry: ItemListNodeEntry {
         case .callDred:
             // Appended right after `groupCallDredLoss` (122).
             return 123
+        case .mashallahGhostMode:
+            // Mashallah flags, appended after `callDred`; ids must follow append order.
+            return 124
+        case .mashallahAntiDelete:
+            return 125
+        case .mashallahAntiEdit:
+            return 126
+        case .mashallahExteraForward:
+            return 127
+        case .mashallahExteraTranslator:
+            return 128
+        case .mashallahExteraFilters:
+            return 129
+        case .mashallahM3:
+            return 130
         case .playerV2:
             return 63
         case .devRequests:
@@ -1219,6 +1242,74 @@ private enum DebugControllerEntry: ItemListNodeEntry {
                 let _ = updateExperimentalUISettingsInteractively(accountManager: arguments.sharedContext.accountManager, { settings in
                     var settings = settings
                     settings.alwaysDisplayTyping = value
+                    return settings
+                }).start()
+            })
+        case let .mashallahGhostMode(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Mashallah: Ghost", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                let _ = updateExperimentalUISettingsInteractively(accountManager: arguments.sharedContext.accountManager, { settings in
+                    var settings = settings
+                    var mashallah = settings.mashallah ?? MashallahFeatureFlags()
+                    mashallah.ghostMode = value
+                    settings.mashallah = mashallah
+                    return settings
+                }).start()
+            })
+        case let .mashallahAntiDelete(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Mashallah: Anti-delete", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                let _ = updateExperimentalUISettingsInteractively(accountManager: arguments.sharedContext.accountManager, { settings in
+                    var settings = settings
+                    var mashallah = settings.mashallah ?? MashallahFeatureFlags()
+                    mashallah.antiDelete = value
+                    settings.mashallah = mashallah
+                    return settings
+                }).start()
+            })
+        case let .mashallahAntiEdit(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Mashallah: Anti-edit", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                let _ = updateExperimentalUISettingsInteractively(accountManager: arguments.sharedContext.accountManager, { settings in
+                    var settings = settings
+                    var mashallah = settings.mashallah ?? MashallahFeatureFlags()
+                    mashallah.antiEdit = value
+                    settings.mashallah = mashallah
+                    return settings
+                }).start()
+            })
+        case let .mashallahExteraForward(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Mashallah: Extera forward", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                let _ = updateExperimentalUISettingsInteractively(accountManager: arguments.sharedContext.accountManager, { settings in
+                    var settings = settings
+                    var mashallah = settings.mashallah ?? MashallahFeatureFlags()
+                    mashallah.exteraForward = value
+                    settings.mashallah = mashallah
+                    return settings
+                }).start()
+            })
+        case let .mashallahExteraTranslator(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Mashallah: Extera translator", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                let _ = updateExperimentalUISettingsInteractively(accountManager: arguments.sharedContext.accountManager, { settings in
+                    var settings = settings
+                    var mashallah = settings.mashallah ?? MashallahFeatureFlags()
+                    mashallah.exteraTranslator = value
+                    settings.mashallah = mashallah
+                    return settings
+                }).start()
+            })
+        case let .mashallahExteraFilters(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Mashallah: Extera filters", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                let _ = updateExperimentalUISettingsInteractively(accountManager: arguments.sharedContext.accountManager, { settings in
+                    var settings = settings
+                    var mashallah = settings.mashallah ?? MashallahFeatureFlags()
+                    mashallah.exteraFilters = value
+                    settings.mashallah = mashallah
+                    return settings
+                }).start()
+            })
+        case let .mashallahM3(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Mashallah: M3 theme", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                let _ = updateExperimentalUISettingsInteractively(accountManager: arguments.sharedContext.accountManager, { settings in
+                    var settings = settings
+                    settings.m3EnabledOverride = value
                     return settings
                 }).start()
             })
@@ -2676,6 +2767,14 @@ private func debugControllerEntries(context: AccountContext?, sharedContext: Sha
         entries.append(.groupCallAv1ScreenSharing(experimentalSettings.groupCallAv1ScreenSharing))
         entries.append(.groupCallDredLoss(experimentalSettings.groupCallDredLossOverride))
         entries.append(.callDred(experimentalSettings.callDredOverride))
+        // Mashallah flags, ids 124-130 in append order.
+        entries.append(.mashallahGhostMode(experimentalSettings.mashallah?.ghostMode ?? false))
+        entries.append(.mashallahAntiDelete(experimentalSettings.mashallah?.antiDelete ?? false))
+        entries.append(.mashallahAntiEdit(experimentalSettings.mashallah?.antiEdit ?? false))
+        entries.append(.mashallahExteraForward(experimentalSettings.mashallah?.exteraForward ?? false))
+        entries.append(.mashallahExteraTranslator(experimentalSettings.mashallah?.exteraTranslator ?? false))
+        entries.append(.mashallahExteraFilters(experimentalSettings.mashallah?.exteraFilters ?? false))
+        entries.append(.mashallahM3(experimentalSettings.m3EnabledOverride ?? false))
 
         entries.append(.logTranslationRecognition(experimentalSettings.logLanguageRecognition))
         entries.append(.resetTranslationStates)
