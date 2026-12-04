@@ -27,7 +27,10 @@ permissions:
 
 jobs:
   sim:
-    runs-on: macos-15
+    # Отдельный образ с Xcode 27.x (versions.json пинит 27.1): на macos-15
+    # максимум Xcode 26.3 — сборка там невозможна в принципе. Метка preview:
+    # если исчезнет, прогон упадёт за секунды с "label not found" (~0 минут).
+    runs-on: xcode-27
     # Кап против зависшей сборки: дольше не бывает даже холодный прогон.
     timeout-minutes: 180
 
@@ -48,12 +51,23 @@ jobs:
         run: |
           set -euo pipefail
           XCODE_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])')
+          XCODE_MAJOR="${XCODE_VERSION%%.*}"
           if [ -d "/Applications/Xcode_${XCODE_VERSION}.app" ]; then
             sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
           else
-            echo "Pinned Xcode $XCODE_VERSION missing, available:"; ls /Applications | grep -i xcode || true
-            exit 1
+            # Точного пина нет (образ обновили): берём новейший Xcode той же
+            # мажорной ветки — для зелёной приёмки сборки это приемлемо,
+            # точный пин фиксируем после первого зелёного прогона.
+            CANDIDATE=$(ls -d /Applications/Xcode_${XCODE_MAJOR}.*.app 2>/dev/null | sort -V | tail -1 || true)
+            if [ -n "$CANDIDATE" ]; then
+              echo "::warning::Pinned Xcode $XCODE_VERSION missing, using $CANDIDATE instead"
+              sudo xcode-select -s "$CANDIDATE/Contents/Developer"
+            else
+              echo "No Xcode $XCODE_MAJOR.x on this image, available:"; ls /Applications | grep -i xcode || true
+              exit 1
+            fi
           fi
+          xcodebuild -version
 
       - name: Generate config from secrets
         env:
