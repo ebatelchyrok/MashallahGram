@@ -63,3 +63,37 @@
 2. Dynamic color: seed вручную/из фото (обоев iOS нет).
 3. Компоненты по карте выше, чат — последним.
 4. Плотность (слайдер power-user) + true AMOLED после базы.
+
+## Реализовано (движок, флаг OFF)
+
+- `submodules/MashallahM3` (зависимости: только Foundation):
+  `MashallahHct.swift` (CAM16 + HCT-солвер + TonalPalette, clean-room;
+  верифицирован в `m3hct.py` по векторам upstream — ALL OK, палитра синего
+  пиксель-в-пиксель кроме 3 тонов ±1 LSB),
+  `MashallahScheme.swift` (TonalSpot 36/16/+60·24/6/8 + Expressive,
+  роли 2021, fixed-цвета, `m3Scheme(seed:dark:expressive:)`),
+  `MashallahExpressive.swift` (shape-шкала, state-слои, motion, FAB, type).
+  Host-тест `MashallahM3Tests` (векторы + якоря сида 6750A4 + контраст ≥3:1);
+  запустить на первой зелёной сборке.
+- Хук: `ExperimentalUISettings.m3EnabledOverride?/m3SeedArgb?/m3Expressive?`
+  (опциональные — старые настройки декодятся), `m3OverrideFromExperimentalSettings`
+  + `applyMashallahM3` в `MakePresentationTheme.swift` (реюз
+  accent/bubble-механики `.attheme`), проводка в `PresentationData.swift:427`.
+  По умолчанию OFF — попиксельно текущее поведение.
+- Выбор спеки: 2021 TonalSpot как baseline (гугловский дефолт);
+  2025-вариант (другие хромы) — осознанно не взят, зафиксировать при ревью.
+
+## Компоненты: привязки токенов (следующий шаг, нужен симулятор)
+
+- FAB чат-листа (Expressive hero-moment, medium 48pt, контейнер
+  `primaryContainer`, форма 16pt): нового узла нет — собрать из
+  `BundleIconComponent` + `M3StateLayer.pressed` поверх
+  `ChatListController` (точка: рядом с compose-иконкой :442).
+- Sheets/диалоги: `ActionSheetControllerTheme` ← scheme surface-container
+  роли + скругление 28pt; кнопки — `primary`/`onPrimary`.
+- Ripple: заменить alpha-пресс `HighlightableButton:16` на tint +
+  `M3StateLayer.pressed` (0.10); тот же паттерн для ячеек списков.
+- Motion: длительности/кривые из `M3MotionDuration`/`M3Easing`,
+  спринги `M3Spring` для hero-переходов; `reduceMotion` уже гасит анимации.
+- Всё это — код только после зелёной сборки + покадровой проверки
+  (AGENTS.md: анимации судят по записи симулятора, не по билду).
