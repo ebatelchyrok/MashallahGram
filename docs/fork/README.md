@@ -17,6 +17,13 @@
 
 - [material3-design](material3-design.md) — SAM-13: M3-токены, карта рестайла.
 
+Фичи-2 и инфра:
+
+- [devreq-qol](devreq-qol.md) — SAM-16: dev-панель, grep-поиск, вьюверы,
+  авто-правила, закладки, умные уведомления.
+- [autoupdate-watcher](autoupdate-watcher.md) — SAM-12: дизайн вотчера
+  апстрима (файл вотчера НЕ создавать до команды).
+
 Прототипы и CI:
 
 - `../workers/push-relay/worker.js` — SAM-10, Cloudflare Worker (прототип).
