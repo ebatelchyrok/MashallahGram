@@ -1,8 +1,10 @@
 name: SAM22-sim
 
 # Редкая ручная сборка Этапа 0: simulator IPA как артефакт, БЕЗ релиза.
-# Запуск только вручную (workflow_dispatch), максимум ОДИН раз для приёмки SAM-22.
-# Стоимость: macOS-биллинг x10, debug_sim ~200-450 billed-min. Не запускать для итераций.
+# Запуск только вручную (workflow_dispatch). Правило: максимум ОДИН зелёный
+# прогон для приёмки SAM-22, дальше — только почившему апстрим-апдейту.
+# Стоимость: macOS-биллинг x10. Холодный debug_sim_arm64 ~600-1200 billed-min,
+# тёплый (кэш попал) ~60-150. Не запускать для итераций.
 
 on:
   workflow_dispatch:
@@ -12,23 +14,44 @@ on:
         required: false
         default: ''
 
+run-name: sam22-sim ${{ inputs.tag || 'HEAD' }}
+
+# Один прогон за раз: повторный запуск гасит предыдущий, минута не тратится дважды.
+concurrency:
+  group: sam22-sim
+  cancel-in-progress: true
+
+# Least privilege: релиза и загрузки ассетов наружу здесь нет.
+permissions:
+  contents: read
+
 jobs:
   sim:
     runs-on: macos-15
+    # Кап против зависшей сборки: дольше не бывает даже холодный прогон.
+    timeout-minutes: 180
+
+    env:
+      # Единственный общий кэш Bazel. ВАЖНО: Make.py пробрасывает его как
+      # --disk_cache только через --cacheDir (без флага кэш-шаг ниже бесполезен).
+      BAZEL_DISK_CACHE: ${{ github.workspace }}/../bazel-disk-cache
 
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: 'recursive'
+          # Полная история нужна BUILD_NUMBER (= rev-list --count); мелкий
+          # fetch его ломает, экономия копеечная против цены сборки.
           fetch-depth: '0'
 
       - name: Set active Xcode path
         run: |
+          set -euo pipefail
           XCODE_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])')
           if [ -d "/Applications/Xcode_${XCODE_VERSION}.app" ]; then
             sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
           else
-            echo "Pinned Xcode $XCODE_VERSION missing, available:"; ls /Applications | grep -i xcode
+            echo "Pinned Xcode $XCODE_VERSION missing, available:"; ls /Applications | grep -i xcode || true
             exit 1
           fi
 
@@ -37,36 +60,48 @@ jobs:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
+          set -euo pipefail
           test -n "$TELEGRAM_API_ID" || { echo "TELEGRAM_API_ID secret empty"; exit 1; }
           test -n "$TELEGRAM_API_HASH" || { echo "TELEGRAM_API_HASH secret empty"; exit 1; }
           jq '.api_id=$ENV.TELEGRAM_API_ID | .api_hash=$ENV.TELEGRAM_API_HASH' \
             build-system/appstore-configuration.json > /tmp/mashallah-config.json
+          test "$(jq -r .bundle_id /tmp/mashallah-config.json)" = "com.ebatelchyrok.mashallahgram" || { echo "unexpected bundle_id"; exit 1; }
 
-      - name: Bazel cache
+      - name: Bazel disk cache
         uses: actions/cache@v4
         with:
-          path: ~/.cache/bazel
-          key: bazel-sim-${{ hashFiles('MODULE.bazel', '.bazelrc', 'versions.json') }}
-          restore-keys: bazel-sim-
+          # Лимит кэша GitHub — 10 ГБ на репо: холодный кэш Telegram больше,
+          # влезет частично (LRU), тёплые инкрементальные сборки всё равно
+          # ускорятся в разы. Ключ — только тулчейн/конфиг, НЕ исходники:
+          # экшены кэшируются по содержимому, смена кода кэш не инвалидирует.
+          path: ${{ github.workspace }}/../bazel-disk-cache
+          key: bazel-sim-v1-${{ runner.os }}-${{ hashFiles('MODULE.bazel', '.bazelrc', 'versions.json', 'build-system/Make/Make.py') }}
+          restore-keys: |
+            bazel-sim-v1-${{ runner.os }}-
 
       - name: Create canonical source directory
         run: |
-          set -x
+          set -euo pipefail
           sudo mkdir -p /Users/Shared
-          cp -R $GITHUB_WORKSPACE /Users/Shared/
-          mv /Users/Shared/$(basename $GITHUB_WORKSPACE) /Users/Shared/telegram-ios
+          cp -R "$GITHUB_WORKSPACE" /Users/Shared/
+          mv "/Users/Shared/$(basename $GITHUB_WORKSPACE)" /Users/Shared/telegram-ios
 
       - name: Build simulator IPA
         run: |
-          set -x
+          set -euo pipefail
           SOURCE_DIR=/Users/Shared/telegram-ios
+          # Output base эфемерный (чистый каждый прогон); персистентность даёт
+          # только --cacheDir выше. Не менять на ~/.cache без нужды.
           BAZEL_USER_ROOT="/private/var/tmp/_bazel_containerhost"
+          mkdir -p "$BAZEL_DISK_CACHE"
           cd $SOURCE_DIR
           BUILD_NUMBER_OFFSET="$(cat build_number_offset)"
           COMMIT_COUNT=$(git rev-list --count HEAD)
           BUILD_NUMBER="$(($COMMIT_COUNT+$BUILD_NUMBER_OFFSET))"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> $GITHUB_ENV
           python3 -u build-system/Make/Make.py \
             --bazelUserRoot="$BAZEL_USER_ROOT" \
+            --cacheDir="$BAZEL_DISK_CACHE" \
             build \
             --configurationPath=/tmp/mashallah-config.json \
             --codesigningInformationPath=build-system/fake-codesigning \
@@ -79,3 +114,10 @@ jobs:
           name: sim-ipa
           path: /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
           retention-days: 1
+          if-no-files-found: error
+
+      - name: Cost note
+        if: always()
+        run: |
+          echo "### SAM22-sim finished" >> $GITHUB_STEP_SUMMARY
+          echo "macOS billed x10. Cold: ~600-1200 billed-min. Warm (cache hit): ~60-150. One green run for SAM-22 acceptance." >> $GITHUB_STEP_SUMMARY
