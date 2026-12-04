@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import MashallahGates
 import TelegramCore
 import TelegramPresentationData
 import MergeLists
@@ -798,7 +799,9 @@ public func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNode
             forumTopicData: entry.forumTopicData,
             topForumTopicItems: entry.topForumTopicItems,
             revealed: threadId == 1 && (state.hiddenItemShouldBeTemporaryRevealed || state.editing),
-            storyState: entry.renderedPeer.peerId == accountPeerId ? nil : entry.storyStats.flatMap { stats -> ChatListNodeState.StoryState in
+            // SAM-15.2 Extera filters hook: hide per-chat story rings (nil is the
+            // existing common state, so OFF by default is zero behavior change).
+            storyState: (MashallahFeatureGates.exteraFilters || entry.renderedPeer.peerId == accountPeerId) ? nil : entry.storyStats.flatMap { stats -> ChatListNodeState.StoryState in
                 return ChatListNodeState.StoryState(
                     stats: stats,
                     hasUnseenCloseFriends: stats.hasUnseenCloseFriends

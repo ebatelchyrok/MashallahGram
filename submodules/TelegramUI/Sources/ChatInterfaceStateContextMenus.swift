@@ -25,6 +25,7 @@ import TelegramNotices
 import ReactionListContextMenuContent
 import TelegramUIPreferences
 import TranslateUI
+import MashallahGates
 import DebugSettingsUI
 import ChatPresentationInterfaceState
 import Pasteboard
@@ -1494,6 +1495,31 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     canTranslate = false
                 }
                 if canTranslate {
+                    actions.append(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Conversation_ContextMenuTranslate, icon: { theme in
+                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Translate"), color: theme.actionSheet.primaryTextColor)
+                    }, action: { _, f in
+                        if let richTranslationPage {
+                            controllerInteraction.translateRichMessage(message.id, richTranslationPage, !isCopyProtected)
+                            f(.default)
+                            return
+                        }
+                        
+                        var messageEntities: [MessageTextEntity]?
+                        for attribute in message.attributes {
+                            if let attribute = attribute as? TextEntitiesMessageAttribute {
+                                messageEntities = attribute.entities
+                            }
+                        }
+                        
+                        controllerInteraction.performTextSelectionAction(message, !isCopyProtected, NSAttributedString(string: messageText), messageEntities, .translate)
+                        f(.default)
+                    })))
+                }
+                // SAM-15.2 Extera translator hook: a second row for the fork's own
+                // provider, mirroring the stock row above (same gate, same action).
+                // OFF by default: zero behavior change. Phase 2 diverges this row's
+                // action to the Extera engine and its title to a provider string.
+                if canTranslate && MashallahFeatureGates.exteraTranslator {
                     actions.append(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Conversation_ContextMenuTranslate, icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Translate"), color: theme.actionSheet.primaryTextColor)
                     }, action: { _, f in
