@@ -217,7 +217,7 @@ public struct ExteraTranslationAutoChoice: Codable, Equatable {
     }
 }
 
-func exteraTranslationAutoChoiceKey(peerId: EnginePeer.Id) -> EngineDataBuffer {
+private func exteraTranslationAutoChoiceKey(peerId: EnginePeer.Id) -> EngineDataBuffer {
     let key = EngineDataBuffer(length: 12)
     key.setInt64(0, value: peerId.id._internalGetInt64Value())
     key.setInt32(8, value: peerId.namespace._internalGetInt32Value())

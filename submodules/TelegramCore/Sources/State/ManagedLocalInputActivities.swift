@@ -143,7 +143,8 @@ private func actionFromActivity(_ activity: PeerInputActivity?) -> Api.SendMessa
 }
 
 private func requestActivity(postbox: Postbox, network: Network, accountPeerId: PeerId, peerId: PeerId, threadId: Int64?, activity: PeerInputActivity?) -> Signal<Void, NoError> {
-    // Mashallah ghost: never send typing/activity.
+    // Mashallah ghost: never send typing/activity. An in-flight indicator expires
+    // server-side within seconds; nothing new is sent while the gate is on.
     if MashallahFeatureGates.ghostMode {
         return .complete()
     }

@@ -98,6 +98,23 @@ jobs:
           cp -R "$GITHUB_WORKSPACE" /Users/Shared/
           mv "/Users/Shared/$(basename $GITHUB_WORKSPACE)" /Users/Shared/telegram-ios
 
+      - name: Host unit tests (fail fast)
+        # Секунды против часов: host-тесты + Postbox/QuickJS import-checks
+        # падают за минуту, до долгой сборки. Шаг валит весь прогон при
+        # красных тестах — так и задумано.
+        run: |
+          set -euo pipefail
+          cd /Users/Shared/telegram-ios
+          python3 -u build-system/Make/Make.py \
+            --bazelUserRoot="$BAZEL_USER_ROOT" \
+            --cacheDir="$BAZEL_DISK_CACHE" \
+            test \
+            --configurationPath=/tmp/mashallah-config.json \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --configuration=debug_sim_arm64 \
+            --target=//submodules/MashallahM3:MashallahM3Tests \
+            --target=//submodules/MashallahGates:MashallahGatesTests
+
       - name: Build simulator IPA
         run: |
           set -euo pipefail

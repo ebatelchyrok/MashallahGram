@@ -131,13 +131,47 @@ function unauthorized() {
   return new Response("unauthorized", { status: 401 });
 }
 
+// Constant-time compare: no early exit on first mismatch.
+function bearerOk(got, want) {
+  if (typeof got !== "string" || typeof want !== "string") return false;
+  const a = new TextEncoder().encode(got), b = new TextEncoder().encode(want);
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+  return d === 0;
+}
+
+async function readJson(req) {
+  try { return await req.json(); } catch (e) { return null; }
+}
+
+function validConfigPatch(body) {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) return false;
+  if (body.mode !== undefined && body.mode !== "fast" && body.mode !== "normal") return false;
+  if (body.timezone !== undefined && typeof body.timezone !== "string") return false;
+  if (body.schedule !== undefined) {
+    if (!Array.isArray(body.schedule)) return false;
+    for (const s of body.schedule) {
+      if (!s || typeof s.from !== "string" || typeof s.to !== "string" || typeof s.mode !== "string") return false;
+      if (s.mode !== "fast" && s.mode !== "normal") return false;
+      if (s.days !== undefined && !Array.isArray(s.days)) return false;
+    }
+  }
+  if (body.exceptions !== undefined) {
+    if (!body.exceptions || typeof body.exceptions !== "object") return false;
+    for (const k of ["alwaysFast", "alwaysNormal"]) {
+      if (body.exceptions[k] !== undefined && !Array.isArray(body.exceptions[k])) return false;
+    }
+  }
+  return true;
+}
+
 async function handleAdmin(req, env, url) {
-  const auth = req.headers.get("authorization") || "";
-  if (auth !== `Bearer ${env.ADMIN_TOKEN}`) return unauthorized();
+  if (!bearerOk(req.headers.get("authorization") || "", `Bearer ${env.ADMIN_TOKEN}`)) return unauthorized();
   const cfg = await loadConfig(env);
   if (url.pathname === "/admin/mode" && req.method === "POST") {
-    const body = await req.json();
-    if (body.mode !== "fast" && body.mode !== "normal") {
+    const body = await readJson(req);
+    if (!body || (body.mode !== "fast" && body.mode !== "normal")) {
       return new Response("bad mode", { status: 400 });
     }
     if (body.ttlMinutes) {
@@ -155,8 +189,10 @@ async function handleAdmin(req, env, url) {
     return Response.json({ ...cfg, effectiveMode: resolveMode(cfg, null).mode });
   }
   if (url.pathname === "/admin/config" && req.method === "POST") {
-    const body = await req.json();
-    const next = { ...DEFAULT_CONFIG, ...body };
+    const body = await readJson(req);
+    if (!validConfigPatch(body)) return new Response("bad config", { status: 400 });
+    // Preserve a live ttl override unless the patch says otherwise.
+    const next = { ...DEFAULT_CONFIG, ...cfg, ...body };
     await saveConfig(env, next);
     return Response.json({ ok: true, effectiveMode: resolveMode(next, null).mode });
   }
@@ -181,7 +217,11 @@ export default {
           target = p.url || deepLink(p);
           peer = peerKeyOf(p);
           dedupeId = p.msg_id || p.message_id || p.version || null;
-        } catch (e) { body = "New message"; } // Simple Push or undecryptable
+        } catch (e) {
+          // Simple Push or undecryptable: fall back, but say why.
+          console.log(JSON.stringify({ evt: "decrypt-fallback", acct, err: String((e && e.message) || e) }));
+          body = "New message";
+        }
       }
     } else {
       dedupeId = url.searchParams.get("v"); // Simple Push version ping
@@ -197,6 +237,10 @@ export default {
       await env.CONFIG.put(seenKey, "1", { expirationTtl: 300 });
     }
 
+    if (!env.BARK_SERVER || !env.BARK_KEY) {
+      console.log(JSON.stringify({ evt: "push-misconfigured", acct, receipt_ts }));
+      return new Response("push misconfigured", { status: 500 });
+    }
     const cfg = await loadConfig(env);
     const { mode, why } = resolveMode(cfg, peer);
     const level = mode === "fast" ? "timeSensitive" : "active";
@@ -206,6 +250,8 @@ export default {
       body: JSON.stringify({ device_key: env.BARK_KEY, title, body, url: target, sound: "default", group: acct, level }),
     });
     console.log(JSON.stringify({ evt: "push", acct, mode, why, receipt_ts, bark_status: barkResp.status }));
+    // Non-2xx from Bark = push lost: 502 so the sender retries.
+    if (!barkResp.ok) return new Response("bark failed", { status: 502 });
     return new Response("ok");
   }
 };

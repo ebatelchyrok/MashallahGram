@@ -1494,7 +1494,9 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                 if let peerId = chatPresentationInterfaceState.chatLocation.peerId, peerId.namespace == Namespaces.Peer.SecretChat {
                     canTranslate = false
                 }
-                if canTranslate {
+                // SAM-15.2: when the fork owns translation, the Extera row below
+                // replaces the stock row (same action in phase 1); OFF = stock.
+                if canTranslate && !MashallahFeatureGates.exteraTranslator {
                     actions.append(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Conversation_ContextMenuTranslate, icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Translate"), color: theme.actionSheet.primaryTextColor)
                     }, action: { _, f in
@@ -1515,10 +1517,11 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                         f(.default)
                     })))
                 }
-                // SAM-15.2 Extera translator hook: a second row for the fork's own
-                // provider, mirroring the stock row above (same gate, same action).
-                // OFF by default: zero behavior change. Phase 2 diverges this row's
-                // action to the Extera engine and its title to a provider string.
+                // SAM-15.2 Extera translator hook: replaces the stock row above
+                // when the fork owns translation (same action in phase 1).
+                // OFF by default: zero behavior change. Phase 2 diverges this
+                // row's action to the Extera engine and its title to a provider
+                // string.
                 if canTranslate && MashallahFeatureGates.exteraTranslator {
                     actions.append(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Conversation_ContextMenuTranslate, icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Translate"), color: theme.actionSheet.primaryTextColor)

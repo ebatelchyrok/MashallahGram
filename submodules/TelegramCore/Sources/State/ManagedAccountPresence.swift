@@ -45,6 +45,8 @@ private final class AccountPresenceManagerImpl {
     
     private func updatePresence(_ isOnline: Bool) {
         // Mashallah ghost: always report offline (timer + heartbeat follow suit).
+        // Applies within one 30s heartbeat after the toggle flips on; flipping
+        // off takes effect on the next presence transition (fail-safe: offline).
         let isOnline = isOnline && !MashallahFeatureGates.ghostMode
         let request: Signal<Api.Bool, MTRpcError>
         if isOnline {

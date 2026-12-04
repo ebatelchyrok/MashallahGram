@@ -219,7 +219,10 @@ public struct M3Hct {
         }
         var lo = 0.0
         var hi = chroma
-        var best: UInt32 = 0
+        // Unreachable in practice (chroma ~0 always solves), but never return
+        // transparent black: fall back to the achromatic gray at tone t.
+        let grayQ = max(0, min(255, Int(round(delinearizedComponent(yFromLstar(t))))))
+        var best: UInt32 = m3Argb(red: grayQ, green: grayQ, blue: grayQ)
         for _ in 0..<12 {
             let mid = (lo + hi) / 2.0
             if let found = findResultByJ(hueRadians: hueRad, chroma: mid, y: y, vc: vc) {

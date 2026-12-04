@@ -5,7 +5,6 @@ import MessageWidgetStress
 import Display
 import SwiftSignalKit
 import TelegramCore
-import MessageWidget
 import MtProtoKit
 import MessageUI
 import TelegramPresentationData

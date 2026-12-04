@@ -31,6 +31,19 @@ public struct MashallahFeatureFlags: Codable, Equatable {
         self.exteraTranslator = exteraTranslator
         self.exteraFilters = exteraFilters
     }
+
+    // Resilient decode: a partial/old blob must never throw (that would reset
+    // every experimental flag); missing keys read as false.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.ghostMode = try container.decodeIfPresent(Bool.self, forKey: .ghostMode) ?? false
+        self.antiDelete = try container.decodeIfPresent(Bool.self, forKey: .antiDelete) ?? false
+        self.antiEdit = try container.decodeIfPresent(Bool.self, forKey: .antiEdit) ?? false
+        self.localCosmetic = try container.decodeIfPresent(Bool.self, forKey: .localCosmetic) ?? false
+        self.exteraForward = try container.decodeIfPresent(Bool.self, forKey: .exteraForward) ?? false
+        self.exteraTranslator = try container.decodeIfPresent(Bool.self, forKey: .exteraTranslator) ?? false
+        self.exteraFilters = try container.decodeIfPresent(Bool.self, forKey: .exteraFilters) ?? false
+    }
 }
 
 /// Process-wide latch. Mirrors the codebase's latch-once switches

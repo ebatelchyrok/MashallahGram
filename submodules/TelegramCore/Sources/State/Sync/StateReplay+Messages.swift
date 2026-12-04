@@ -363,6 +363,10 @@ extension ReplayContext {
     func applyEditMessage(_ id: MessageId, _ message: StoreMessage) {
         var generatedEvent: (reactionAuthor: Peer, reaction: MessageReaction.Reaction, message: Message, timestamp: Int32)?
         transaction.updateMessage(id, update: { previousMessage in
+            // SAM-25: snapshot the overwritten version for the anti-edit history.
+            // Gated inside recordVersion (OFF = no-op); same threading as the
+            // recordMessageEdit call below.
+            transaction.recordMessageVersion(previousMessage)
             let peers: [PeerId:Peer] = previousMessage.peers.reduce([:], { current, value in
                 var current = current
                 current[value.0] = value.1

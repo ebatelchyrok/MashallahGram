@@ -481,6 +481,10 @@ public struct ExperimentalUISettings: Codable, Equatable {
         self.groupCallCaptionsEnabled = try container.decodeIfPresent(Bool.self, forKey: "groupCallCaptionsEnabled") ?? false
         self.groupCallCaptionsLocale = try container.decodeIfPresent(String.self, forKey: "groupCallCaptionsLocale")
         self.concurrentAudioSession = try container.decodeIfPresent(Bool.self, forKey: "concurrentAudioSession") ?? true
+        self.m3EnabledOverride = try container.decodeIfPresent(Bool.self, forKey: "m3EnabledOverride")
+        self.m3SeedArgb = try container.decodeIfPresent(UInt32.self, forKey: "m3SeedArgb")
+        self.m3Expressive = try container.decodeIfPresent(Bool.self, forKey: "m3Expressive")
+        self.mashallah = try container.decodeIfPresent(MashallahFeatureFlags.self, forKey: "mashallah")
     }
     
     public func encode(to encoder: Encoder) throws {
@@ -562,6 +566,10 @@ public struct ExperimentalUISettings: Codable, Equatable {
         try container.encode(self.groupCallCaptionsEnabled, forKey: "groupCallCaptionsEnabled")
         try container.encodeIfPresent(self.groupCallCaptionsLocale, forKey: "groupCallCaptionsLocale")
         try container.encode(self.concurrentAudioSession, forKey: "concurrentAudioSession")
+        try container.encodeIfPresent(self.m3EnabledOverride, forKey: "m3EnabledOverride")
+        try container.encodeIfPresent(self.m3SeedArgb, forKey: "m3SeedArgb")
+        try container.encodeIfPresent(self.m3Expressive, forKey: "m3Expressive")
+        try container.encodeIfPresent(self.mashallah, forKey: "mashallah")
     }
 }
 

@@ -165,7 +165,9 @@ private func chatForwardOptions(selfController: ChatControllerImpl, sourceView: 
         if peerId.namespace == Namespaces.Peer.SecretChat {
             hideNames = true
         }
-        return ChatControllerSubject.ForwardOptions(hideNames: hideNames, hideCaptions: state.interfaceState.forwardOptionsState?.hideCaptions ?? false, hideSender: state.interfaceState.forwardOptionsState?.hideSender, sendWithoutQuote: state.interfaceState.forwardOptionsState?.sendWithoutQuote, editedCaption: state.interfaceState.forwardOptionsState?.editedCaption)
+        // Gated accessors: OFF (default) yields nil = stock path, so options
+        // stored while the flag was ON never leak after it flips OFF.
+        return ChatControllerSubject.ForwardOptions(hideNames: hideNames, hideCaptions: state.interfaceState.forwardOptionsState?.hideCaptions ?? false, hideSender: state.interfaceState.forwardOptionsState?.gatedHideSender, sendWithoutQuote: state.interfaceState.forwardOptionsState?.gatedSendWithoutQuote, editedCaption: state.interfaceState.forwardOptionsState?.gatedEditedCaption)
     }
     |> distinctUntilChanged
     
