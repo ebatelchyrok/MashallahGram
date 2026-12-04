@@ -1,7 +1,69 @@
-// MashallahGram push relay — Cloudflare Worker prototype (SAM-10 spike).
-// NOT production: single subscription key, single-record decrypt, no replay
-// protection. Requires secrets: BARK_SERVER, BARK_KEY, SUB_PRIV_JWK, SUB_AUTH.
-// Route: Telegram WebPush/SimplePush -> POST Bark /push -> tap opens fork.
+// MashallahGram push relay — Cloudflare Worker prototype (SAM-10/20/21).
+// NOT production: no replay protection beyond a short KV dedupe window.
+// Secrets: BARK_SERVER, BARK_KEY, SUB_PRIV_JWK, SUB_AUTH, ADMIN_TOKEN.
+// KV binding: CONFIG (mode/schedule/exceptions). Fallback: CONFIG_JSON env.
+//
+// Push path: Telegram WebPush(token_type=10, aes128gcm RFC 8291) or
+// SimplePush(token_type=4, empty POST / GET ?v=<n>) -> Bark POST /push.
+// Admin (fork settings, Bearer ADMIN_TOKEN): POST /admin/mode,
+// GET /admin/config, POST /admin/config. See docs/fork/push-modes.md.
+
+const DEFAULT_CONFIG = {
+  mode: "normal",              // base mode: "normal" | "fast"
+  timezone: "Europe/Kyiv",
+  schedule: [],                // [{from:"09:00", to:"23:00", mode:"fast", days:[1,2,3,4,5]}] days 0=Sun..6=Sat
+  exceptions: { alwaysFast: [], alwaysNormal: [] },  // peer id strings
+};
+
+async function loadConfig(env) {
+  if (env.CONFIG) {
+    const stored = await env.CONFIG.get("push-config", "json");
+    if (stored) return { ...DEFAULT_CONFIG, ...stored };
+  }
+  if (env.CONFIG_JSON) {
+    try { return { ...DEFAULT_CONFIG, ...JSON.parse(env.CONFIG_JSON) }; } catch (e) { /* fall through */ }
+  }
+  return { ...DEFAULT_CONFIG };
+}
+
+async function saveConfig(env, cfg) {
+  if (env.CONFIG) await env.CONFIG.put("push-config", JSON.stringify(cfg));
+  // No KV (local dev): caller must persist CONFIG_JSON manually.
+}
+
+function nowInTz(timezone) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone, hour: "2-digit", minute: "2-digit", weekday: "short",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const get = (t) => parts.find((p) => p.type === t).value;
+  const dayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  const hm = get("hour") + ":" + get("minute");
+  // en-GB weekday short may come as "Mon" — slice to 3 letters.
+  return { hm, day: dayMap[get("weekday").slice(0, 3)] ?? -1 };
+}
+
+function inWindow(hm, from, to) {
+  if (from <= to) return hm >= from && hm < to;
+  return hm >= from || hm < to; // overnight
+}
+
+function resolveMode(cfg, peerKey) {
+  if (peerKey) {
+    const k = String(peerKey);
+    if ((cfg.exceptions.alwaysFast || []).includes(k)) return { mode: "fast", why: "exception-fast" };
+    if ((cfg.exceptions.alwaysNormal || []).includes(k)) return { mode: "normal", why: "exception-normal" };
+  }
+  if (cfg.ttlUntil && Date.now() < cfg.ttlUntil) return { mode: cfg.ttlMode || "fast", why: "override" };
+  if (cfg.schedule && cfg.schedule.length) {
+    const { hm, day } = nowInTz(cfg.timezone || "Europe/Kyiv");
+    for (const s of cfg.schedule) {
+      if (s.days && !s.days.includes(day)) continue;
+      if (inWindow(hm, s.from, s.to)) return { mode: s.mode, why: "schedule" };
+    }
+  }
+  return { mode: cfg.mode || "normal", why: "base" };
+}
 
 function b64uToBytes(s) {
   s = s.replace(/-/g, "+").replace(/_/g, "/");
@@ -24,10 +86,10 @@ async function hkdfIkm(auth, ecdhSecret) {
 
 // RFC 8291 aes128gcm, single record (Telegram payloads are small).
 async function webpushDecrypt(buf, headers, env) {
-  const salt = b64uToBytes(headers.get("encryption").split(",").map(p => p.trim())
-    .find(p => p.startsWith("salt=")).slice(5));
-  const dhParam = headers.get("crypto-key").split(",").map(p => p.trim())
-    .find(p => p.startsWith("dh=")).slice(3);
+  const salt = b64uToBytes(headers.get("encryption").split(",").map((p) => p.trim())
+    .find((p) => p.startsWith("salt=")).slice(5));
+  const dhParam = headers.get("crypto-key").split(",").map((p) => p.trim())
+    .find((p) => p.startsWith("dh=")).slice(3);
   const priv = await crypto.subtle.importKey("jwk", JSON.parse(env.SUB_PRIV_JWK),
     { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
   const pub = await crypto.subtle.importKey("raw", b64uToBytes(dhParam),
@@ -61,10 +123,54 @@ function deepLink(p) {
   return null;
 }
 
+function peerKeyOf(p) {
+  return p.from_id || p.chat_id || p.channel_id || null;
+}
+
+function unauthorized() {
+  return new Response("unauthorized", { status: 401 });
+}
+
+async function handleAdmin(req, env, url) {
+  const auth = req.headers.get("authorization") || "";
+  if (auth !== `Bearer ${env.ADMIN_TOKEN}`) return unauthorized();
+  const cfg = await loadConfig(env);
+  if (url.pathname === "/admin/mode" && req.method === "POST") {
+    const body = await req.json();
+    if (body.mode !== "fast" && body.mode !== "normal") {
+      return new Response("bad mode", { status: 400 });
+    }
+    if (body.ttlMinutes) {
+      cfg.ttlMode = body.mode;
+      cfg.ttlUntil = Date.now() + body.ttlMinutes * 60000;
+    } else {
+      cfg.mode = body.mode;
+      delete cfg.ttlMode;
+      delete cfg.ttlUntil;
+    }
+    await saveConfig(env, cfg);
+    return Response.json({ ok: true, effectiveMode: resolveMode(cfg, null).mode });
+  }
+  if (url.pathname === "/admin/config" && req.method === "GET") {
+    return Response.json({ ...cfg, effectiveMode: resolveMode(cfg, null).mode });
+  }
+  if (url.pathname === "/admin/config" && req.method === "POST") {
+    const body = await req.json();
+    const next = { ...DEFAULT_CONFIG, ...body };
+    await saveConfig(env, next);
+    return Response.json({ ok: true, effectiveMode: resolveMode(next, null).mode });
+  }
+  return new Response("not found", { status: 404 });
+}
+
 export default {
   async fetch(req, env) {
-    const acct = new URL(req.url).searchParams.get("acct") || "default";
-    let title = "MashallahGram", body = "New message", url = null;
+    const url = new URL(req.url);
+    if (url.pathname.startsWith("/admin/")) return handleAdmin(req, env, url);
+
+    const acct = url.searchParams.get("acct") || "default";
+    const receipt_ts = Date.now();
+    let title = "MashallahGram", body = "New message", target = null, peer = null, dedupeId = null;
     if (req.method === "POST") {
       const buf = await req.arrayBuffer();
       if (buf.byteLength > 0) {
@@ -72,15 +178,34 @@ export default {
           const raw = await webpushDecrypt(buf, req.headers, env);
           const p = JSON.parse(new TextDecoder().decode(raw));
           body = p.alert || p["loc-key"] || p.body || body;
-          url = p.url || deepLink(p);
+          target = p.url || deepLink(p);
+          peer = peerKeyOf(p);
+          dedupeId = p.msg_id || p.message_id || p.version || null;
         } catch (e) { body = "New message"; } // Simple Push or undecryptable
       }
+    } else {
+      dedupeId = url.searchParams.get("v"); // Simple Push version ping
     }
-    await fetch(env.BARK_SERVER + "/push", {
+
+    // Dedupe dual-registered channels (token_type 10 + 4) in a short window.
+    if (dedupeId && env.CONFIG) {
+      const seenKey = `seen:${acct}:${dedupeId}`;
+      if (await env.CONFIG.get(seenKey)) {
+        console.log(JSON.stringify({ evt: "dedupe-skip", acct, dedupeId, receipt_ts }));
+        return new Response("duplicate", { status: 200 });
+      }
+      await env.CONFIG.put(seenKey, "1", { expirationTtl: 300 });
+    }
+
+    const cfg = await loadConfig(env);
+    const { mode, why } = resolveMode(cfg, peer);
+    const level = mode === "fast" ? "timeSensitive" : "active";
+    const barkResp = await fetch(env.BARK_SERVER + "/push", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ device_key: env.BARK_KEY, title, body, url, sound: "default", group: acct }),
+      body: JSON.stringify({ device_key: env.BARK_KEY, title, body, url: target, sound: "default", group: acct, level }),
     });
+    console.log(JSON.stringify({ evt: "push", acct, mode, why, receipt_ts, bark_status: barkResp.status }));
     return new Response("ok");
   }
 };

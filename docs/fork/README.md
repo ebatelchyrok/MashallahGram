@@ -23,6 +23,10 @@
   авто-правила, закладки, умные уведомления.
 - [autoupdate-watcher](autoupdate-watcher.md) — SAM-12: дизайн вотчера
   апстрима (файл вотчера НЕ создавать до команды).
+- [push-modes](push-modes.md) — SAM-20/21: клиентский патч-лист режимов,
+  план замера; Worker уже с /admin-протоколом.
+- [distribution-gpl](distribution-gpl.md) — SAM-18: SideStore + AltStore,
+  подпись по каналам, GPL-чеклист.
 
 Прототипы и CI:
 
