@@ -6,6 +6,7 @@ import TelegramCore
 import Contacts
 import Display
 import TelegramUIPreferences
+import MashallahGates
 import AppBundle
 import Sunrise
 import PresentationStrings
@@ -392,6 +393,7 @@ public func currentPresentationDataAndSettings(accountManager: AccountManager<Te
         }
         
         let experimentalUISettings: ExperimentalUISettings = internalData.experimentalUISettings?.get(ExperimentalUISettings.self) ?? ExperimentalUISettings.defaultSettings
+        MashallahFeatureGates.update(from: experimentalUISettings.mashallah)
         
         let contactSettings: ContactSynchronizationSettings = internalData.contactSynchronizationSettings?.get(ContactSynchronizationSettings.self) ?? ContactSynchronizationSettings.defaultSettings
         

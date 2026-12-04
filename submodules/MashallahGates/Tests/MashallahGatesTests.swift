@@ -1,0 +1,43 @@
+import Foundation
+import XCTest
+import MashallahGates
+
+/// Host-verifiable flag latch behavior (macOS):
+/// `./build-input/bazel-9.2.0-darwin-arm64 test //submodules/MashallahGates:MashallahGatesTests`
+final class MashallahGatesTests: XCTestCase {
+    override func setUp() {
+        MashallahFeatureGates.update(from: nil)
+    }
+
+    func testDefaultsOff() {
+        XCTAssertFalse(MashallahFeatureGates.ghostMode)
+        XCTAssertFalse(MashallahFeatureGates.antiDelete)
+        XCTAssertFalse(MashallahFeatureGates.antiEdit)
+        XCTAssertFalse(MashallahFeatureGates.localCosmetic)
+        XCTAssertFalse(MashallahFeatureGates.exteraForward)
+        XCTAssertFalse(MashallahFeatureGates.exteraTranslator)
+        XCTAssertFalse(MashallahFeatureGates.exteraFilters)
+    }
+
+    func testUpdateApplies() {
+        MashallahFeatureGates.update(from: MashallahFeatureFlags(ghostMode: true, antiDelete: true))
+        XCTAssertTrue(MashallahFeatureGates.ghostMode)
+        XCTAssertTrue(MashallahFeatureGates.antiDelete)
+        XCTAssertFalse(MashallahFeatureGates.antiEdit)
+    }
+
+    func testResetToDefaults() {
+        MashallahFeatureGates.update(from: MashallahFeatureFlags(ghostMode: true))
+        MashallahFeatureGates.update(from: nil)
+        XCTAssertFalse(MashallahFeatureGates.ghostMode)
+    }
+
+    func testCodableRoundTrip() throws {
+        let flags = MashallahFeatureFlags(ghostMode: true, exteraTranslator: true)
+        let data = try JSONEncoder().encode(flags)
+        // Old stored payloads without the key decode to nil (backward compat).
+        let decoded = try JSONDecoder().decode(MashallahFeatureFlags?.self, from: data)
+        XCTAssertEqual(decoded?.ghostMode, true)
+        XCTAssertEqual(try JSONDecoder().decode(MashallahFeatureFlags?.self, from: Data("null".utf8)), nil)
+    }
+}
