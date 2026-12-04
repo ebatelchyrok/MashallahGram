@@ -35,7 +35,9 @@ jobs:
     timeout-minutes: 240
 
     env:
-      BAZEL_DISK_CACHE: ${{ runner.temp }}/bazel-disk-cache
+      # Plain-литерал: контекст `runner` в job-`env:` запрещён (actionlint),
+      # actions/cache отклоняет `..`. /private/var/tmp заведомо пишущийся.
+      BAZEL_DISK_CACHE: /private/var/tmp/bazel-disk-cache
       BAZEL_USER_ROOT: /private/var/tmp/_bazel_containerhost
 
     steps:

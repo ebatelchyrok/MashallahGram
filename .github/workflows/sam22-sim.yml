@@ -36,9 +36,11 @@ jobs:
 
     env:
       # Единственный общий кэш Bazel. ВАЖНО: Make.py пробрасывает --disk_cache
-      # только через --cacheDir (без флага кэш-шаг бесполезен). Путь обязан быть
-      # абсолютным без `..`: actions/cache отклоняет `..` при сохранении.
-      BAZEL_DISK_CACHE: ${{ runner.temp }}/bazel-disk-cache
+      # только через --cacheDir (без флага кэш-шаг бесполезен). Путь — plain
+      # абсолютный литерал: в job-`env:` контекст `runner` недоступен (проверено
+      # actionlint), а actions/cache отклоняет `..`. /private/var/tmp — тот же
+      # узел, что и BAZEL_USER_ROOT ниже, заведомо пишущийся.
+      BAZEL_DISK_CACHE: /private/var/tmp/bazel-disk-cache
       # Output base Bazel: эфемерный (чистый каждый прогон), персистентность
       # даёт только --cacheDir выше. Job env, а не shell-локалка: шаги Actions —
       # отдельные shell'ы, переменные между ними не живут.
