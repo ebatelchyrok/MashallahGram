@@ -38,6 +38,10 @@ jobs:
       # Единственный общий кэш Bazel. ВАЖНО: Make.py пробрасывает --disk_cache
       # только через --cacheDir (без флага кэш-шаг бесполезен).
       BAZEL_DISK_CACHE: ${{ github.workspace }}/../bazel-disk-cache
+      # Output base Bazel: эфемерный (чистый каждый прогон), персистентность
+      # даёт только --cacheDir выше. Job env, а не shell-локалка: шаги Actions —
+      # отдельные shell'ы, переменные между ними не живут.
+      BAZEL_USER_ROOT: /private/var/tmp/_bazel_containerhost
 
     steps:
       - uses: actions/checkout@v4
@@ -104,7 +108,9 @@ jobs:
         # красных тестах — так и задумано.
         run: |
           set -euo pipefail
-          cd /Users/Shared/telegram-ios
+          SOURCE_DIR=/Users/Shared/telegram-ios
+          mkdir -p "$BAZEL_DISK_CACHE"
+          cd $SOURCE_DIR
           python3 -u build-system/Make/Make.py \
             --bazelUserRoot="$BAZEL_USER_ROOT" \
             --cacheDir="$BAZEL_DISK_CACHE" \
@@ -119,7 +125,6 @@ jobs:
         run: |
           set -euo pipefail
           SOURCE_DIR=/Users/Shared/telegram-ios
-          BAZEL_USER_ROOT="/private/var/tmp/_bazel_containerhost"
           mkdir -p "$BAZEL_DISK_CACHE"
           cd $SOURCE_DIR
           BUILD_NUMBER_OFFSET="$(cat build_number_offset)"
