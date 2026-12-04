@@ -1,4 +1,5 @@
 import Foundation
+import MashallahGates
 import Postbox
 import SwiftSignalKit
 internal import TelegramApi
@@ -44,6 +45,17 @@ extension UpdateInterpreter {
                 for (id, story) in preCachedStories {
                     updatedState.addPreCachedStory(id: id, story: story)
                 }
+            }
+            if MashallahFeatureGates.antiEdit {
+                // SAM-25: the previous version would be snapshotted here, before the edit overwrites it —
+                // but it is not in hand at this stage. This method only queues an `.EditMessage` op carrying
+                // the edited message; the stored version it overwrites is readable solely at replay time, in
+                // `StateReplay.applyEditMessage`'s `transaction.updateMessage` closure (`previousMessage`),
+                // which this file cannot see: `updatedState` holds message ids (`storedMessages`), not message
+                // content, and no Postbox read API is in hand (no new Postbox API per the task). Unresolved:
+                // the phase-2 hook belongs in `StateReplay+Messages.swift`, calling
+                // `RecentlyEditedMessages.recordVersion` with that previous version. OFF default keeps this a
+                // no-op.
             }
             updatedState.editMessage(messageId, message: message)
             for media in message.media {

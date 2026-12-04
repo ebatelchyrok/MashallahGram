@@ -1,4 +1,5 @@
 import Foundation
+import MashallahGates
 
 /// The edits the update replay received in the last few minutes. In memory only: never persisted, empty at every
 /// launch, one per Postbox and so per process (the app's and an extension's are separate).
@@ -14,10 +15,22 @@ import Foundation
 /// `FetchedAnswerAge`), so it finds every edit its answer can predate. Past `capacity` messages the oldest are
 /// dropped: for a dropped entry a fetch stores its answer, as before this record existed. Only the Postbox queue
 /// touches it (inside transactions), so it takes no lock.
+///
+/// SAM-25 anti-edit version history (OFF by default): when `MashallahFeatureGates.antiEdit` is on, the replay
+/// records here each version an edit overwrites, keeping the last few snapshots per message id for the phase-2
+/// render UI. In memory only and expiring after `lifetime`, like the edit record above. OFF keeps it empty:
+/// `recordVersion` returns before touching any state, and nothing else in this file reads the flag.
 final class RecentlyEditedMessages {
     static let defaultCapacity: Int = 1000
+    static let defaultVersionCapacity: Int = 5
 
     private struct Entry {
+        let message: StoreMessage
+        let time: Double
+        let sequence: Int
+    }
+
+    private struct VersionEntry {
         let message: StoreMessage
         let time: Double
         let sequence: Int
@@ -33,6 +46,13 @@ final class RecentlyEditedMessages {
     private var order: [(id: MessageId, time: Double, sequence: Int)] = []
     private var orderStart: Int = 0
     private var nextSequence: Int = 0
+
+    private var versions: [MessageId: [VersionEntry]] = [:]
+    /// Every version recording, oldest first, from `versionOrderStart` on. A message edited again appends another
+    /// snapshot; dropping the older recording removes that message's oldest snapshot (`sequence` tells them apart,
+    /// as with `order` above: a per-message trim leaves a stale recording behind).
+    private var versionOrder: [(id: MessageId, time: Double, sequence: Int)] = []
+    private var versionOrderStart: Int = 0
 
     /// `now` is a monotonic clock in seconds, the system uptime by default, so a change of the wall clock neither
     /// keeps an entry alive nor drops one early.
@@ -70,6 +90,73 @@ final class RecentlyEditedMessages {
             return nil
         }
         return entry.message
+    }
+
+    /// Records `message`, the version an edit is about to overwrite, for the anti-edit history (SAM-25). Only
+    /// when `MashallahFeatureGates.antiEdit` is on (OFF by default): OFF returns before touching any state, so
+    /// the default build behaves as if this record did not exist. A message without an id (`.Partial`) is not
+    /// recorded. Keeps the last `defaultVersionCapacity` snapshots of each message; a snapshot expires
+    /// `lifetime` seconds after it was recorded. Past `capacity` snapshots altogether the oldest are dropped:
+    /// for a dropped snapshot the history simply starts later.
+    func recordVersion(_ message: StoreMessage) {
+        guard MashallahFeatureGates.antiEdit else {
+            return
+        }
+        guard case let .Id(id) = message.id else {
+            return
+        }
+        let time = self.now()
+        self.pruneVersions(at: time)
+        let sequence = self.nextSequence
+        self.nextSequence += 1
+        var list = self.versions[id] ?? []
+        list.append(VersionEntry(message: message, time: time, sequence: sequence))
+        if list.count > RecentlyEditedMessages.defaultVersionCapacity {
+            list.removeFirst(list.count - RecentlyEditedMessages.defaultVersionCapacity)
+        }
+        self.versions[id] = list
+        self.versionOrder.append((id: id, time: time, sequence: sequence))
+        while self.versionOrder.count - self.versionOrderStart > self.capacity {
+            self.dropOldestVersion()
+        }
+        self.compactVersions()
+    }
+
+    /// The recorded previous versions of `id`, oldest first, that have not expired. Empty when the anti-edit
+    /// history is off (nothing is ever recorded) or when no version of `id` was recorded.
+    func versions(of id: MessageId) -> [StoreMessage] {
+        guard let list = self.versions[id] else {
+            return []
+        }
+        let time = self.now()
+        return list.filter({ time - $0.time < self.lifetime }).map({ $0.message })
+    }
+
+    private func pruneVersions(at time: Double) {
+        while self.versionOrderStart < self.versionOrder.count && time - self.versionOrder[self.versionOrderStart].time >= self.lifetime {
+            self.dropOldestVersion()
+        }
+        self.compactVersions()
+    }
+
+    private func dropOldestVersion() {
+        let recording = self.versionOrder[self.versionOrderStart]
+        self.versionOrderStart += 1
+        if var list = self.versions[recording.id], list.first?.sequence == recording.sequence {
+            list.removeFirst()
+            if list.isEmpty {
+                self.versions.removeValue(forKey: recording.id)
+            } else {
+                self.versions[recording.id] = list
+            }
+        }
+    }
+
+    private func compactVersions() {
+        if self.versionOrderStart > 0 && self.versionOrderStart * 2 >= self.versionOrder.count {
+            self.versionOrder.removeFirst(self.versionOrderStart)
+            self.versionOrderStart = 0
+        }
     }
 
     private func prune(at time: Double) {
