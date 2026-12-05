@@ -1,0 +1,171 @@
+name: reusable-sim-build
+
+# Общее тело sim-сборки: вызывают SAM22-sim (ручная приёмка) и CI-auto
+# (push/PR). Вызывающий решает ЧЕЙ ref собирать (input ref) — тело всегда
+# одно и то же, дрейфа между ручным и авто нет.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Git ref to check out and build'
+        required: true
+        type: string
+    secrets:
+      TELEGRAM_API_ID:
+        required: false
+      TELEGRAM_API_HASH:
+        required: false
+
+jobs:
+  sim:
+    # Отдельный образ с Xcode 27.x (versions.json пинит 27.1): на macos-15
+    # максимум Xcode 26.3 — сборка там невозможна в принципе. Метка preview:
+    # если исчезнет, прогон упадёт за секунды ('label not found', ~0 минут).
+    runs-on: xcode-27
+    # Кап против зависшей сборки: дольше не бывает даже холодный прогон.
+    timeout-minutes: 180
+
+    env:
+      # Единственный общий кэш Bazel. ВАЖНО: Make.py пробрасывает --disk_cache
+      # только через --cacheDir (без флага кэш-шаг бесполезен). Путь — plain
+      # абсолютный литерал: в job-`env:` контекст `runner` недоступен (проверено
+      # actionlint), а actions/cache отклоняет `..`. /private/var/tmp — тот же
+      # узел, что и BAZEL_USER_ROOT ниже, заведомо пишущийся.
+      BAZEL_DISK_CACHE: /private/var/tmp/bazel-disk-cache
+      # Output base Bazel: эфемерный (чистый каждый прогон), персистентность
+      # даёт только --cacheDir выше. Job env, а не shell-локалка: шаги Actions —
+      # отдельные shell'ы, переменные между ними не живут.
+      BAZEL_USER_ROOT: /private/var/tmp/_bazel_containerhost
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+          # Полная история нужна BUILD_NUMBER (= rev-list --count): мелкий
+          # fetch его ломает, экономия копеечная против цены сборки.
+          fetch-depth: '0'
+          # Ref задаёт вызывающий: ручной лейн — tag-or-branch, авто — точный SHA.
+          ref: ${{ inputs.ref }}
+
+      - name: Set active Xcode path
+        run: |
+          set -euo pipefail
+          XCODE_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])')
+          XCODE_MAJOR="${XCODE_VERSION%%.*}"
+          if [ -d "/Applications/Xcode_${XCODE_VERSION}.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          else
+            # sort -V только GNU; на macOS (BSD sort) — обычный sort: порядок
+            # может врать на 27.10 vs 27.9, но это уже деградировавший путь.
+            if sort -V </dev/null >/dev/null 2>&1; then SORTER="sort -V"; else SORTER="sort"; fi
+            CANDIDATE=$(ls -d /Applications/Xcode_${XCODE_MAJOR}.*.app 2>/dev/null | $SORTER | tail -1 || true)
+            if [ -n "$CANDIDATE" ]; then
+              echo "::warning::Pinned Xcode $XCODE_VERSION missing, using $CANDIDATE instead"
+              sudo xcode-select -s "$CANDIDATE/Contents/Developer"
+            else
+              echo "No Xcode $XCODE_MAJOR.x on this image, available:"; ls /Applications | grep -i xcode || true
+              exit 1
+            fi
+          fi
+          xcodebuild -version
+
+      - name: Generate config from secrets
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          set -euo pipefail
+          test -n "$TELEGRAM_API_ID" || { echo "TELEGRAM_API_ID secret empty"; exit 1; }
+          test -n "$TELEGRAM_API_HASH" || { echo "TELEGRAM_API_HASH secret empty"; exit 1; }
+          jq '.api_id=$ENV.TELEGRAM_API_ID | .api_hash=$ENV.TELEGRAM_API_HASH | .bundle_id="ph.telegra.Telegraph" | .team_id="C67CF9S4VU"' \
+            build-system/appstore-configuration.json > /tmp/mashallah-config.json
+          test "$(jq -r .bundle_id /tmp/mashallah-config.json)" = "ph.telegra.Telegraph" || { echo "unexpected bundle_id"; exit 1; }
+
+      - name: Import fake codesigning certificates
+        run: |
+          set -euo pipefail
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+
+      - name: Restore Bazel disk cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.BAZEL_DISK_CACHE }}
+          # Точный ключ уникален на прогон и никогда не бьётся: тёплый рестарт
+          # идёт через префикс ниже. Кэш контентно-адресуемый — чужие записи
+          # как хиты не засчитываются.
+          key: bazel-sim-v1-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            bazel-sim-v1-${{ runner.os }}-
+
+      - name: Create canonical source directory
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /Users/Shared
+          cp -R "$GITHUB_WORKSPACE" /Users/Shared/
+          mv "/Users/Shared/$(basename "$GITHUB_WORKSPACE")" /Users/Shared/telegram-ios
+
+      - name: Host unit tests (fail fast)
+        # Секунды против часов: host-тесты + Postbox/QuickJS import-checks
+        # падают за минуту, до долгой сборки. Шаг валит весь прогон при
+        # красных тестах — так и задумано.
+        run: |
+          set -euo pipefail
+          SOURCE_DIR=/Users/Shared/telegram-ios
+          mkdir -p "$BAZEL_DISK_CACHE"
+          cd $SOURCE_DIR
+          python3 -u build-system/Make/Make.py \
+            --bazelUserRoot="$BAZEL_USER_ROOT" \
+            --cacheDir="$BAZEL_DISK_CACHE" \
+            test \
+            --configurationPath=/tmp/mashallah-config.json \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --target=//submodules/MashallahM3:MashallahM3Tests \
+            --target=//submodules/MashallahGates:MashallahGatesTests
+
+      - name: Build simulator IPA
+        run: |
+          set -euo pipefail
+          SOURCE_DIR=/Users/Shared/telegram-ios
+          mkdir -p "$BAZEL_DISK_CACHE"
+          cd $SOURCE_DIR
+          BUILD_NUMBER_OFFSET="$(cat build_number_offset)"
+          COMMIT_COUNT=$(git rev-list --count HEAD)
+          BUILD_NUMBER="$(($COMMIT_COUNT+$BUILD_NUMBER_OFFSET))"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> $GITHUB_ENV
+          python3 -u build-system/Make/Make.py \
+            --bazelUserRoot="$BAZEL_USER_ROOT" \
+            --cacheDir="$BAZEL_DISK_CACHE" \
+            build \
+            --configurationPath=/tmp/mashallah-config.json \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --configuration=debug_sim_arm64 \
+            --buildNumber="$BUILD_NUMBER" \
+            --outputBuildArtifactsPath=build/artifacts
+
+      - name: Upload simulator IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-ipa
+          # Только IPA: sim-сборка dSYM не эмитит (пустой zip вводил в заблуждение).
+          path: /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Save Bazel disk cache
+        # Всегда — и при красном: иначе каждая попытка холодная. Ошибка сейва
+        # не должна красить зелёную сборку в красный (кэш — оптимизация, не
+        # артефакт): размер виден в Cost note ниже, молчаливого гниения нет.
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.BAZEL_DISK_CACHE }}
+          key: bazel-sim-v1-${{ runner.os }}-${{ github.sha }}
+
+      - name: Cost note
+        if: always()
+        run: |
+          echo "### sim build finished" >> $GITHUB_STEP_SUMMARY
+          echo "macOS billed x10. Cold: ~470 billed-min (measured 47m). Warm (cache hit): ~60-150 (est)." >> $GITHUB_STEP_SUMMARY
+          if [ -d "$BAZEL_DISK_CACHE" ]; then echo "disk cache size: $(du -sh "$BAZEL_DISK_CACHE" | cut -f1)" >> $GITHUB_STEP_SUMMARY; else echo "disk cache: MISSING" >> $GITHUB_STEP_SUMMARY; fi
