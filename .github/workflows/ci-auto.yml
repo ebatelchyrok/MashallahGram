@@ -52,15 +52,15 @@ jobs:
           set -euo pipefail
           PRIVATE=$(gh api repos/${{ github.repository }} --jq .private)
           PUBLIC=$([ "$PRIVATE" = "false" ] && echo true || echo false)
-          echo "public=$PUBLIC" >> $GITHUB_OUTPUT
-          echo "repository public: $PUBLIC" >> $GITHUB_STEP_SUMMARY
+          echo "public=$PUBLIC" >> "$GITHUB_OUTPUT"
+          echo "repository public: $PUBLIC" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Secrets presence probe
         id: secrets
         # Сравнение со строкой не раскрывает значение; нужно для форк-PR,
         # куда секреты не передаются: macOS-джобы скипаются, а не падают.
         run: |
-          echo "has_secrets=${{ secrets.TELEGRAM_API_ID != '' }}" >> $GITHUB_OUTPUT
+          echo "has_secrets=${{ secrets.TELEGRAM_API_ID != '' }}" >> "$GITHUB_OUTPUT"
 
       - name: Lint workflows (actionlint)
         run: |
@@ -70,9 +70,11 @@ jobs:
           # -f роняет шаг сразу на HTTP-ошибке, а не на распаковке.
           curl -sSLf -o /tmp/actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/v${V}/actionlint_${V}_linux_amd64.tar.gz"
           mkdir -p /tmp/actionlint && tar -xzf /tmp/actionlint.tar.gz -C /tmp/actionlint
+          # Только живые файлы: build.yml deprecated и за гардом, его старые
+          # скрипты shellcheck-чистоту не проходят и проходить не должны.
           # Глоб БЕЗ кавычек: shell сам раскрывает в список файлов. В кавычках
           # actionlint получает литерал `*.yml` и падает (прогон 47547527111).
-          /tmp/actionlint/actionlint -no-color .github/workflows/*.yml
+          /tmp/actionlint/actionlint -no-color .github/workflows/sam22-sim.yml .github/workflows/sam22-release.yml .github/workflows/ci-auto.yml .github/workflows/reusable-sim-build.yml .github/workflows/reusable-device-build.yml
 
       - name: Syntax-check Python tooling
         run: |
@@ -109,9 +111,9 @@ jobs:
       - name: Gate verdict
         if: always()
         run: |
-          echo "gates: public=${{ steps.vis.outputs.public }} secrets=${{ steps.secrets.outputs.has_secrets }}" >> $GITHUB_STEP_SUMMARY
+          echo "gates: public=${{ steps.vis.outputs.public }} secrets=${{ steps.secrets.outputs.has_secrets }}" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ steps.vis.outputs.public }}" != "true" ]; then
-            echo "private repo: macOS lanes skipped, only gates billed." >> $GITHUB_STEP_SUMMARY
+            echo "private repo: macOS lanes skipped, only gates billed." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   sim:

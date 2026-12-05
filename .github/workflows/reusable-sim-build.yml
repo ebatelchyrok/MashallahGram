@@ -64,12 +64,14 @@ jobs:
             # sort -V только GNU; на macOS (BSD sort) — обычный sort: порядок
             # может врать на 27.10 vs 27.9, но это уже деградировавший путь.
             if sort -V </dev/null >/dev/null 2>&1; then SORTER="sort -V"; else SORTER="sort"; fi
-            CANDIDATE=$(ls -d /Applications/Xcode_${XCODE_MAJOR}.*.app 2>/dev/null | $SORTER | tail -1 || true)
+            # shellcheck disable=SC2086 # $SORTER намеренно без кавычек: это "sort -V" или "sort".
+            CANDIDATE=$(for d in "/Applications/Xcode_${XCODE_MAJOR}".*.app; do [ -d "$d" ] && echo "$d"; done | $SORTER | tail -1 || true)
             if [ -n "$CANDIDATE" ]; then
               echo "::warning::Pinned Xcode $XCODE_VERSION missing, using $CANDIDATE instead"
               sudo xcode-select -s "$CANDIDATE/Contents/Developer"
             else
-              echo "No Xcode $XCODE_MAJOR.x on this image, available:"; ls /Applications | grep -i xcode || true
+              echo "No Xcode $XCODE_MAJOR.x on this image, available:"
+              find /Applications -maxdepth 1 -iname '*xcode*' || true
               exit 1
             fi
           fi
@@ -118,7 +120,7 @@ jobs:
           set -euo pipefail
           SOURCE_DIR=/Users/Shared/telegram-ios
           mkdir -p "$BAZEL_DISK_CACHE"
-          cd $SOURCE_DIR
+          cd "$SOURCE_DIR"
           python3 -u build-system/Make/Make.py \
             --bazelUserRoot="$BAZEL_USER_ROOT" \
             --cacheDir="$BAZEL_DISK_CACHE" \
@@ -133,11 +135,11 @@ jobs:
           set -euo pipefail
           SOURCE_DIR=/Users/Shared/telegram-ios
           mkdir -p "$BAZEL_DISK_CACHE"
-          cd $SOURCE_DIR
+          cd "$SOURCE_DIR"
           BUILD_NUMBER_OFFSET="$(cat build_number_offset)"
           COMMIT_COUNT=$(git rev-list --count HEAD)
-          BUILD_NUMBER="$(($COMMIT_COUNT+$BUILD_NUMBER_OFFSET))"
-          echo "BUILD_NUMBER=$BUILD_NUMBER" >> $GITHUB_ENV
+          BUILD_NUMBER="$((COMMIT_COUNT + BUILD_NUMBER_OFFSET))"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
           python3 -u build-system/Make/Make.py \
             --bazelUserRoot="$BAZEL_USER_ROOT" \
             --cacheDir="$BAZEL_DISK_CACHE" \
@@ -180,7 +182,7 @@ jobs:
       - name: Cost note
         if: always()
         run: |
-          echo "### sim build finished" >> $GITHUB_STEP_SUMMARY
-          echo "macOS billed x10. Cold: ~470 billed-min (measured 47m). Warm (cache hit): ~60-150 (est)." >> $GITHUB_STEP_SUMMARY
-          if [ -d "$BAZEL_DISK_CACHE" ]; then echo "disk cache size: $(du -sh "$BAZEL_DISK_CACHE" | cut -f1)" >> $GITHUB_STEP_SUMMARY; else echo "disk cache: MISSING" >> $GITHUB_STEP_SUMMARY; fi
-          echo "disk free: $(df -h /private/var/tmp | tail -1 | awk '{print $4}')" >> $GITHUB_STEP_SUMMARY
+          echo "### sim build finished" >> "$GITHUB_STEP_SUMMARY"
+          echo "macOS billed x10. Cold: ~470 billed-min (measured 47m). Warm (cache hit): ~60-150 (est)." >> "$GITHUB_STEP_SUMMARY"
+          if [ -d "$BAZEL_DISK_CACHE" ]; then echo "disk cache size: $(du -sh "$BAZEL_DISK_CACHE" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"; else echo "disk cache: MISSING" >> "$GITHUB_STEP_SUMMARY"; fi
+          echo "disk free: $(df -h /private/var/tmp | tail -1 | awk '{print $4}')" >> "$GITHUB_STEP_SUMMARY"
