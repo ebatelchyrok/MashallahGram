@@ -118,10 +118,18 @@ final class MashallahM3Tests: XCTestCase {
             return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
         }
         for dark in [false, true] {
-            let s = m3Scheme(seedArgb: 0xFF6750A4, dark: dark, expressive: false)
-            XCTAssertGreaterThanOrEqual(ratio(s.onPrimary, s.primary), 3.0)
-            XCTAssertGreaterThanOrEqual(ratio(s.onPrimaryContainer, s.primaryContainer), 3.0)
-            XCTAssertGreaterThanOrEqual(ratio(s.onSurface, s.surface), 3.0)
+            // SAM-54: Expressive is mandatory — every shipped scheme is verified.
+            for expressive in [false, true] {
+                let s = m3Scheme(seedArgb: 0xFF6750A4, dark: dark, expressive: expressive)
+                XCTAssertGreaterThanOrEqual(ratio(s.onPrimary, s.primary), 3.0)
+                XCTAssertGreaterThanOrEqual(ratio(s.onPrimaryContainer, s.primaryContainer), 3.0)
+                XCTAssertGreaterThanOrEqual(ratio(s.onSurface, s.surface), 3.0)
+            }
         }
+        // Expressive palettes are hue-shifted/vibrant, not a TonalSpot relabel.
+        let calm = m3Scheme(seedArgb: 0xFF6750A4, dark: false, expressive: false)
+        let bold = m3Scheme(seedArgb: 0xFF6750A4, dark: false, expressive: true)
+        XCTAssertNotEqual(bold.primary, calm.primary)
+        XCTAssertNotEqual(bold.tertiary, calm.tertiary)
     }
 }

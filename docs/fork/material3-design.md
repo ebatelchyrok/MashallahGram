@@ -76,12 +76,15 @@
   Host-тест `MashallahM3Tests` (векторы + якоря сида 6750A4 + контраст ≥3:1);
   запустить на первой зелёной сборке.
 - Хук: `ExperimentalUISettings.m3EnabledOverride?/m3SeedArgb?/m3Expressive?`
-  (опциональные — старые настройки декодятся), `m3OverrideFromExperimentalSettings`
+  (опциональные — старые настройки декодятся; decode+encode починены, ключи
+  переживают рестарт), `m3OverrideFromExperimentalSettings`
   + `applyMashallahM3` в `MakePresentationTheme.swift` (реюз
   accent/bubble-механики `.attheme`), проводка в `PresentationData.swift:427`.
   По умолчанию OFF — попиксельно текущее поведение.
 - Выбор спеки: 2021 TonalSpot как baseline (гугловский дефолт);
   2025-вариант (другие хромы) — осознанно не взят, зафиксировать при ревью.
+- SAM-54: Expressive — дефолт включённого M3 (`m3Expressive ?? true`,
+  обязателен, не опция). Чеклист покрытия — `docs/fork/material3-expressive-checklist.md`.
 
 ## Компоненты: привязки токенов (следующий шаг, нужен симулятор)
 

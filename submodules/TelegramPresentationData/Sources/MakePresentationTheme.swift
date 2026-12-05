@@ -186,7 +186,8 @@ public func m3OverrideFromExperimentalSettings(_ settings: ExperimentalUISetting
     return MashallahM3.M3Override(
         enabled: true,
         seedArgb: settings.m3SeedArgb ?? MashallahM3.M3Override.defaultSeed,
-        expressive: settings.m3Expressive ?? false
+        // SAM-54: Expressive is mandatory, not an option — on unless pinned off.
+        expressive: settings.m3Expressive ?? true
     )
 }
 
