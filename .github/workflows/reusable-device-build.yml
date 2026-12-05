@@ -183,9 +183,17 @@ jobs:
         # Output base (десятки ГБ) после сборки мёртв: IPA уже лежит в
         # build/artifacts-device внутри дерева, дальше bazel не вызывается.
         # Без этого сейв кэша умирал с No space left on device (47547425918).
+        # rm идёт по живому дереву (Bazel-сервер ещё крутится и пишет) —
+        # возможен ENOTEMPTY-рейс, поэтому сначала пробуем, при неудаче гасим
+        # сервер и повторяем. Шаг — оптимизация, а не корректность: краснеть
+        # ему запрещено (continue-on-error), иначе роняет зелёную сборку.
+        continue-on-error: true
         run: |
           df -h /private/var/tmp | tail -1
-          rm -rf "$BAZEL_USER_ROOT"
+          rm -rf "$BAZEL_USER_ROOT" 2>/dev/null || {
+            pkill -9 -f "$BAZEL_USER_ROOT" 2>/dev/null || true
+            rm -rf "$BAZEL_USER_ROOT" 2>/dev/null || true
+          }
           df -h /private/var/tmp | tail -1
 
       - name: Save Bazel disk cache
