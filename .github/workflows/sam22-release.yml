@@ -188,11 +188,16 @@ jobs:
             'Bundle com.ebatelchyrok.mashallahgram (fork identity: installs next to stock Telegram; the sim lane keeps the upstream identity).' \
             'Debug build. Push: Bark worker (SAM-10/20/21), not APNs.' \
             "Commit $GITHUB_SHA, build $BUILD_NUMBER.")"
-          gh release create "$TAG" --target "$GITHUB_SHA" \
-            --title "MashallahGram $TAG" --notes "$NOTES" \
-            build/artifacts-device/Telegram.ipa
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG already exists (previous attempt), re-uploading assets"
+            gh release upload "$TAG" build/artifacts-device/Telegram.ipa --clobber
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" \
+              --title "MashallahGram $TAG" --notes "$NOTES" \
+              build/artifacts-device/Telegram.ipa
+          fi
           if [ -f build/artifacts-device/Telegram.DSYMs.zip ]; then
-            gh release upload "$TAG" build/artifacts-device/Telegram.DSYMs.zip
+            gh release upload "$TAG" build/artifacts-device/Telegram.DSYMs.zip --clobber
           else
             echo "no DSYMs emitted, skipping"
           fi
