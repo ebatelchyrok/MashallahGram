@@ -148,7 +148,8 @@ public struct ExperimentalUISettings: Codable, Equatable {
     public var m3EnabledOverride: Bool?
     /// M3 seed color, ARGB. nil = M3 baseline purple.
     public var m3SeedArgb: UInt32?
-    /// M3 Expressive variant (bolder palettes). nil = standard TonalSpot.
+    /// M3 Expressive variant (bolder palettes). SAM-54: mandatory when M3 is on,
+    /// so nil = expressive (override pins it off only when explicitly false).
     public var m3Expressive: Bool?
     
     public static let concurrentAudioSessionDefaultsKey = "telegram.experimental.concurrentAudioSession"

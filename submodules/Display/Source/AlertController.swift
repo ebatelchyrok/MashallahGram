@@ -20,8 +20,11 @@ public final class AlertControllerTheme: Equatable {
     public let disabledColor: UIColor
     public let controlBorderColor: UIColor
     public let baseFontSize: CGFloat
+    /// Dialog container corner radius. Stock 14; M3 dialog container = 28
+    /// (`M3Shape.extraLarge`), set by the theme mapping when the M3 flag is on.
+    public let containerCornerRadius: CGFloat
     
-    public init(backgroundType: ActionSheetControllerThemeBackgroundType, backgroundColor: UIColor, separatorColor: UIColor, highlightedItemColor: UIColor, primaryColor: UIColor, secondaryColor: UIColor, accentColor: UIColor, contrastColor: UIColor, destructiveColor: UIColor, disabledColor: UIColor, controlBorderColor: UIColor, baseFontSize: CGFloat) {
+    public init(backgroundType: ActionSheetControllerThemeBackgroundType, backgroundColor: UIColor, separatorColor: UIColor, highlightedItemColor: UIColor, primaryColor: UIColor, secondaryColor: UIColor, accentColor: UIColor, contrastColor: UIColor, destructiveColor: UIColor, disabledColor: UIColor, controlBorderColor: UIColor, baseFontSize: CGFloat, containerCornerRadius: CGFloat = 14.0) {
         self.backgroundType = backgroundType
         self.backgroundColor = backgroundColor
         self.separatorColor = separatorColor
@@ -34,6 +37,7 @@ public final class AlertControllerTheme: Equatable {
         self.disabledColor = disabledColor
         self.controlBorderColor = controlBorderColor
         self.baseFontSize = baseFontSize
+        self.containerCornerRadius = containerCornerRadius
     }
     
     public static func ==(lhs: AlertControllerTheme, rhs: AlertControllerTheme) -> Bool {
@@ -65,6 +69,9 @@ public final class AlertControllerTheme: Equatable {
             return false
         }
         if lhs.baseFontSize != rhs.baseFontSize {
+            return false
+        }
+        if lhs.containerCornerRadius != rhs.containerCornerRadius {
             return false
         }
         return true

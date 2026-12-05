@@ -289,6 +289,10 @@ public final class PresentationThemeContextMenu {
     public let badgeInactiveFillColor: UIColor
     public let badgeInactiveForegroundColor: UIColor
     public let extractedContentTintColor: UIColor
+    /// Menu container corner radius. Stock 14; M3 menu container = 4
+    /// (`M3Shape.extraSmall`), baked by `applyMashallahM3`. Default = stock,
+    /// so factory-built themes are untouched.
+    public var containerCornerRadius: CGFloat = 14.0
     
     init(dimColor: UIColor, backgroundColor: UIColor, itemSeparatorColor: UIColor, sectionSeparatorColor: UIColor, itemBackgroundColor: UIColor, itemHighlightedBackgroundColor: UIColor, primaryColor: UIColor, secondaryColor: UIColor, destructiveColor: UIColor, badgeFillColor: UIColor, badgeForegroundColor: UIColor, badgeInactiveFillColor: UIColor, badgeInactiveForegroundColor: UIColor, extractedContentTintColor: UIColor) {
         self.dimColor = dimColor
@@ -1590,6 +1594,9 @@ public final class PresentationTheme: Equatable {
     public let chart: PresentationThemeChart
     public let preview: Bool
     public var forceSync: Bool = false
+    /// SAM-54: single-layer M3 Expressive gate. Set by `applyMashallahM3` only;
+    /// components read it for M3 shape/state treatment. Default false = stock.
+    public var m3Active: Bool = false
     public var starGift: StarGift?
     
     public let resourceCache: PresentationsResourceCache = PresentationsResourceCache()

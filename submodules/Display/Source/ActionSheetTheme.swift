@@ -22,8 +22,11 @@ public final class ActionSheetControllerTheme: Equatable {
     public let switchContentColor: UIColor
     public let switchHandleColor: UIColor
     public let baseFontSize: CGFloat
+    /// Item-group container corner radius. Stock 16; M3 sheet container = 28
+    /// (`M3Shape.extraLarge`), set by the theme mapping when the M3 flag is on.
+    public let groupCornerRadius: CGFloat
     
-    public init(dimColor: UIColor, backgroundType: ActionSheetControllerThemeBackgroundType, itemBackgroundColor: UIColor, itemHighlightedBackgroundColor: UIColor, standardActionTextColor: UIColor, destructiveActionTextColor: UIColor, disabledActionTextColor: UIColor, primaryTextColor: UIColor, secondaryTextColor: UIColor, controlAccentColor: UIColor, controlColor: UIColor, switchFrameColor: UIColor, switchContentColor: UIColor, switchHandleColor: UIColor, baseFontSize: CGFloat) {
+    public init(dimColor: UIColor, backgroundType: ActionSheetControllerThemeBackgroundType, itemBackgroundColor: UIColor, itemHighlightedBackgroundColor: UIColor, standardActionTextColor: UIColor, destructiveActionTextColor: UIColor, disabledActionTextColor: UIColor, primaryTextColor: UIColor, secondaryTextColor: UIColor, controlAccentColor: UIColor, controlColor: UIColor, switchFrameColor: UIColor, switchContentColor: UIColor, switchHandleColor: UIColor, baseFontSize: CGFloat, groupCornerRadius: CGFloat = 16.0) {
         self.dimColor = dimColor
         self.backgroundType = backgroundType
         self.itemBackgroundColor = itemBackgroundColor
@@ -39,6 +42,7 @@ public final class ActionSheetControllerTheme: Equatable {
         self.switchContentColor = switchContentColor
         self.switchHandleColor = switchHandleColor
         self.baseFontSize = min(26.0, baseFontSize)
+        self.groupCornerRadius = groupCornerRadius
     }
     
     public static func ==(lhs: ActionSheetControllerTheme, rhs: ActionSheetControllerTheme) -> Bool {
@@ -85,6 +89,9 @@ public final class ActionSheetControllerTheme: Equatable {
             return false
         }
         if lhs.baseFontSize != rhs.baseFontSize {
+            return false
+        }
+        if lhs.groupCornerRadius != rhs.groupCornerRadius {
             return false
         }
         return true

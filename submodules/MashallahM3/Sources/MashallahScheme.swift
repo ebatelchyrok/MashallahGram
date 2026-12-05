@@ -161,7 +161,7 @@ public struct M3RecolorInputs {
     public let accentArgb: UInt32
     /// Maps to `bubbleColors` (outgoing variants).
     public let bubbleArgb: [UInt32]
-    /// Wallpaper left untouched (nil): M3 dynamic color never forces wallpaper.
+    /// Wallpaper left untouched (false): M3 dynamic color never forces wallpaper.
     public let wallpaper: Bool = false
 
     public init(scheme: M3Scheme) {

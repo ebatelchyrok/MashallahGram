@@ -208,13 +208,17 @@ private func applyMashallahM3(to theme: PresentationTheme, override m3: Mashalla
     let scheme = MashallahM3.m3Scheme(seedArgb: m3.seedArgb, dark: dark, expressive: m3.expressive)
     let inputs = MashallahM3.M3RecolorInputs(scheme: scheme)
     let accent = UIColor(argb: inputs.accentArgb)
+    let result: PresentationTheme
     if dark && theme.referenceTheme == .nightAccent {
-        return customizeDefaultDarkTintedPresentationTheme(theme: theme, editing: true, title: nil, accentColor: accent, backgroundColors: [], bubbleColors: inputs.bubbleArgb, animateBubbleColors: false, wallpaper: nil, baseColor: nil)
+        result = customizeDefaultDarkTintedPresentationTheme(theme: theme, editing: true, title: nil, accentColor: accent, backgroundColors: [], bubbleColors: inputs.bubbleArgb, animateBubbleColors: false, wallpaper: nil, baseColor: nil)
     } else if dark {
-        return customizeDefaultDarkPresentationTheme(theme: theme, editing: true, title: nil, accentColor: accent, backgroundColors: [], bubbleColors: inputs.bubbleArgb, animateBubbleColors: false, wallpaper: nil, baseColor: nil)
+        result = customizeDefaultDarkPresentationTheme(theme: theme, editing: true, title: nil, accentColor: accent, backgroundColors: [], bubbleColors: inputs.bubbleArgb, animateBubbleColors: false, wallpaper: nil, baseColor: nil)
     } else {
-        return customizeDefaultDayTheme(theme: theme, editing: true, title: nil, accentColor: accent, outgoingAccentColor: nil, backgroundColors: [], bubbleColors: inputs.bubbleArgb, animateBubbleColors: false, wallpaper: nil, serviceBackgroundColor: nil)
+        result = customizeDefaultDayTheme(theme: theme, editing: true, title: nil, accentColor: accent, outgoingAccentColor: nil, backgroundColors: [], bubbleColors: inputs.bubbleArgb, animateBubbleColors: false, wallpaper: nil, serviceBackgroundColor: nil)
     }
+    result.m3Active = true
+    result.contextMenu.containerCornerRadius = CGFloat(MashallahM3.M3Shape.extraSmall)
+    return result
 }
 
 /// Where the chat's look rule (`resolveChatLook`, `ChatLook.swift`) loads themes' files from: the account manager's
@@ -229,7 +233,7 @@ public struct ChatLookThemeResources {
 
 /// The theme with bubble mode off, built once from the mode's own theme choice and recoloured for the plain page. Both
 /// presentation-data entry points call it, so the first frame and every later update show the same theme.
-public func makeBubblelessPresentationTheme(mediaBox: MediaBox, themeSettings: PresentationThemeSettings, autoNightModeTriggered: Bool) -> PresentationTheme {
+public func makeBubblelessPresentationTheme(mediaBox: MediaBox, themeSettings: PresentationThemeSettings, autoNightModeTriggered: Bool, m3: MashallahM3.M3Override? = nil) -> PresentationTheme {
     let reference: PresentationThemeReference
     var preferredBaseTheme: TelegramBaseTheme?
     if autoNightModeTriggered {
@@ -271,6 +275,6 @@ public func makeBubblelessPresentationTheme(mediaBox: MediaBox, themeSettings: P
     
     // The recolouring replaces every service colour the plain page shows, so no service colour is derived from a
     // wallpaper here.
-    let theme = makePresentationTheme(mediaBox: mediaBox, themeReference: reference, baseTheme: preferredBaseTheme, accentColor: colors?.colorFor(baseTheme: preferredBaseTheme ?? .day), bubbleColors: bubbleColors, wallpaper: wallpaper, baseColor: colors?.baseColor, serviceBackgroundColor: nil) ?? defaultPresentationTheme
+    let theme = makePresentationTheme(mediaBox: mediaBox, themeReference: reference, baseTheme: preferredBaseTheme, accentColor: colors?.colorFor(baseTheme: preferredBaseTheme ?? .day), bubbleColors: bubbleColors, wallpaper: wallpaper, baseColor: colors?.baseColor, serviceBackgroundColor: nil, m3: m3) ?? defaultPresentationTheme
     return bubblelessPresentationTheme(theme)
 }
