@@ -28,7 +28,10 @@
 `fetchRawData` (emergency-DC fetch), доходит только на переподписанных
 билдах, где iCloud недоступен. Фикс (`canUseCloudKit` в
 `submodules/CloudData/Sources/CloudData.swift`) пропускает fetch, когда
-`FileManager.ubiquityIdentityToken == nil`; симулятор не тронут.
+`FileManager.url(forUbiquityContainerIdentifier:) == nil` (нет entitlement
+или нет аккаунта); симулятор не тронут. Проверка только по
+`ubiquityIdentityToken` НЕДОСТАТОЧНА — билд 37986 падал с ней (токен
+отвечает «есть ли аккаунт», а не «есть ли entitlement у процесса»).
 
 - [ ] SideStore (переподпись пользовательским профилем): доход до экрана
       ввода номера, без мгновенного падения на сплэше.
@@ -45,6 +48,10 @@
 - [ ] В логе `bundleID = com.ebatelchyrok.mashallahgram`
       (у переподписанного SideStore — с суффиксом команды, префикс форка
       сохраняется) — форк находится поиском по своему bundle id.
+- [ ] Файлы крашей называются `MashallahGram-*.ips`, `procName =
+      MashallahGram` (executable форк-лейна переименован; стоковые
+      `Telegram-*.ips` больше не смешиваются). Расширения (Share, Widget…)
+      сохранили свои имена — их краши различать по bundle id.
 
 ## 4. Решения форка (регрессия)
 
