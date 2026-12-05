@@ -74,12 +74,15 @@ jobs:
           set -euo pipefail
           test -n "$TELEGRAM_API_ID" || { echo "TELEGRAM_API_ID secret empty"; exit 1; }
           test -n "$TELEGRAM_API_HASH" || { echo "TELEGRAM_API_HASH secret empty"; exit 1; }
-          # Device-лейн тоже на upstream-identity: офлайн-профили привязаны к
-          # C67CF9S4VU.ph.telegra.Telegraph; форк-бандл — только будущему
-          # store-лейну с платным Apple Developer.
-          jq '.api_id=$ENV.TELEGRAM_API_ID | .api_hash=$ENV.TELEGRAM_API_HASH | .bundle_id="ph.telegra.Telegraph" | .team_id="C67CF9S4VU"' \
+          # Device-лейн — на форк-бандле: ставится рядом со стоковым Telegram,
+          # в краш-отчётах виден как MashallahGram. Team тот же (C67CF9S4VU).
+          # Sim-лейн остаётся на upstream-identity.
+          jq '.api_id=$ENV.TELEGRAM_API_ID | .api_hash=$ENV.TELEGRAM_API_HASH | .bundle_id="com.ebatelchyrok.mashallahgram" | .team_id="C67CF9S4VU"' \
             build-system/appstore-configuration.json > /tmp/mashallah-config.json
-          test "$(jq -r .bundle_id /tmp/mashallah-config.json)" = "ph.telegra.Telegraph" || { echo "unexpected bundle_id"; exit 1; }
+          # Хост-тестам нужен только резолв конфига, подпись не нужна:
+          # тот же конфиг, но с upstream-бандлом из дешёвых профилей.
+          jq '.bundle_id="ph.telegra.Telegraph"' /tmp/mashallah-config.json > /tmp/mashallah-config-sim.json
+          test "$(jq -r .bundle_id /tmp/mashallah-config.json)" = "com.ebatelchyrok.mashallahgram" || { echo "unexpected bundle_id"; exit 1; }
 
       - name: Import fake codesigning certificates
         run: |
@@ -112,7 +115,7 @@ jobs:
             --bazelUserRoot="$BAZEL_USER_ROOT" \
             --cacheDir="$BAZEL_DISK_CACHE" \
             test \
-            --configurationPath=/tmp/mashallah-config.json \
+            --configurationPath=/tmp/mashallah-config-sim.json \
             --codesigningInformationPath=build-system/fake-codesigning \
             --target=//submodules/MashallahM3:MashallahM3Tests \
             --target=//submodules/MashallahGates:MashallahGatesTests
@@ -126,14 +129,14 @@ jobs:
         run: |
           set -euo pipefail
           cd /Users/Shared/telegram-ios
-          test -f build-system/verify-profiles/profiles/Telegram.mobileprovision || { echo "verify-profiles missing"; exit 1; }
+          test -f build-system/verify-profiles-fork/profiles/Telegram.mobileprovision || { echo "verify-profiles missing"; exit 1; }
           python3 -c "import subprocess,plistlib,datetime,sys
-          raw = subprocess.run(['openssl','smime','-inform','der','-verify','-noverify','-in','build-system/verify-profiles/profiles/Telegram.mobileprovision'],capture_output=True,check=True).stdout
+          raw = subprocess.run(['openssl','smime','-inform','der','-verify','-noverify','-in','build-system/verify-profiles-fork/profiles/Telegram.mobileprovision'],capture_output=True,check=True).stdout
           d = plistlib.loads(raw)
           exp = d['ExpirationDate']
           exp = exp if exp.tzinfo else exp.replace(tzinfo=datetime.timezone.utc)
           now = datetime.datetime.now(datetime.timezone.utc)
-          assert d['Entitlements']['application-identifier'] == 'C67CF9S4VU.ph.telegra.Telegraph', d
+          assert d['Entitlements']['application-identifier'] == 'C67CF9S4VU.com.ebatelchyrok.mashallahgram', d
           assert exp > now, exp
           print('verify-profiles OK, Telegram.mobileprovision valid until', d['ExpirationDate'])"
 
@@ -152,7 +155,7 @@ jobs:
             --cacheDir="$BAZEL_DISK_CACHE" \
             build \
             --configurationPath=/tmp/mashallah-config.json \
-            --codesigningInformationPath=build-system/verify-profiles \
+            --codesigningInformationPath=build-system/verify-profiles-fork \
             --configuration=debug_arm64 \
             --buildNumber="$BUILD_NUMBER" \
             --outputBuildArtifactsPath=build/artifacts-device
@@ -182,7 +185,7 @@ jobs:
           NOTES="$(printf '%s\n' \
             'MashallahGram device build for sideloading (TrollStore / LiveContainer / AltStore).' \
             'Signed with the fork self-signed identity — no Apple Developer chain, will NOT install via App Store / TestFlight.' \
-            'Bundle ph.telegra.Telegraph (upstream identity, required by the offline profiles).' \
+            'Bundle com.ebatelchyrok.mashallahgram (fork identity: installs next to stock Telegram; the sim lane keeps the upstream identity).' \
             'Debug build. Push: Bark worker (SAM-10/20/21), not APNs.' \
             "Commit $GITHUB_SHA, build $BUILD_NUMBER.")"
           gh release create "$TAG" --target "$GITHUB_SHA" \

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build build-system/verify-profiles/ from the refreshed fake profiles.
+"""Build verify-profiles from the refreshed fake profiles.
 
 Mirrors Make.py's `generate-verification-profiles` (GenerateProfiles.py),
 but runs anywhere with OpenSSL instead of requiring macOS `security`/
@@ -11,17 +11,23 @@ but runs anywhere with OpenSSL instead of requiring macOS `security`/
   - the stale DER-Encoded-Profile blob is dropped (upstream does the same);
   - the profile is re-signed (CMS, opaque).
 
+With --bundle-id the application-identifier prefix and the iCloud container
+ids are rewritten to a fork bundle id (team id stays); entitlements built
+by Telegram/BUILD already parameterize on the same values, so profile and
+binary stay consistent. Without --bundle-id the source identity is kept.
+
 Dates are NOT touched: sources already carry fresh dates from
 tools/refresh-fake-profiles.py. Nothing here needs an Apple chain: the sim
 lane proved openssl-signed profiles pass every consumer, and the device
-lane targets sideloaders (TrollStore/LiveContainer), not the App Store.
+lane targets sideloaders (TrollStore/LiveContainer/SideStore), not the App Store.
 
-Usage: python3 tools/make-verify-profiles.py
-Commits its output (build-system/verify-profiles/profiles/*.mobileprovision);
-the private key never leaves this machine. The profiles/ nesting mirrors
-build-system/fake-codesigning: Make.py appends '/profiles' to
---codesigningInformationPath itself.
+Usage:
+  python3 tools/make-verify-profiles.py [--bundle-id com.example.Fork --out-dir DIR]
+Commits its output (*.mobileprovision); the private key never leaves this
+machine. The profiles/ nesting mirrors build-system/fake-codesigning:
+Make.py appends '/profiles' to --codesigningInformationPath itself.
 """
+import argparse
 import datetime
 import os
 import plistlib
@@ -32,15 +38,29 @@ import tempfile
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC_DIR = os.path.join(REPO_ROOT, "build-system", "fake-codesigning", "profiles")
 CERTS_DIR = os.path.join(REPO_ROOT, "build-system", "fake-codesigning", "certs")
-DST_DIR = os.path.join(REPO_ROOT, "build-system", "verify-profiles", "profiles")
+DEFAULT_DST_DIR = os.path.join(REPO_ROOT, "build-system", "verify-profiles", "profiles")
 
 
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, capture_output=True, **kwargs)
 
 
+ICLOUD_KEYS = [
+    "com.apple.developer.icloud-container-identifiers",
+    "com.apple.developer.icloud-container-development-container-identifiers",
+    "com.apple.developer.ubiquity-container-identifiers",
+]
+
+
 def main():
-    os.makedirs(DST_DIR, exist_ok=True)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--bundle-id", default=None,
+                    help="Fork base bundle id (default: keep the source one).")
+    ap.add_argument("--out-dir", default=DEFAULT_DST_DIR,
+                    help="Destination profiles directory.")
+    args = ap.parse_args()
+    dst_dir = args.out_dir
+    os.makedirs(dst_dir, exist_ok=True)
     profiles = sorted(
         p for p in os.listdir(SRC_DIR) if p.endswith(".mobileprovision")
     )
@@ -66,6 +86,27 @@ def main():
         run("openssl", "x509", "-in", pem, "-out", crt)
         cert_der = run("openssl", "x509", "-in", crt, "-outform", "DER").stdout
 
+        # Learn the source base bundle id from the main profile, so --bundle-id
+        # only has to name the fork base.
+        main_raw = run(
+            "openssl", "smime", "-inform", "der", "-verify",
+            "-noverify", "-in",
+            os.path.join(SRC_DIR, "Telegram.mobileprovision"),
+        ).stdout
+        main_app_id = plistlib.loads(main_raw)["Entitlements"]["application-identifier"]
+        # "<team>.<base>[.Suffix...]" -> strip team, keep full dotted bundle.
+        src_base = main_app_id.split(".", 1)[1]
+        for suffix in (".Share", ".NotificationService", ".NotificationContent",
+                       ".BroadcastUpload", ".SiriIntents", ".Widget",
+                       ".watchkitapp", ".watchkitapp.watchkitextension"):
+            if src_base.endswith(suffix):
+                src_base = src_base[: -len(suffix)]
+                break
+        new_base = args.bundle_id or src_base
+        team = main_app_id.split(".", 1)[0]
+        if args.bundle_id:
+            print("rewriting %s -> %s (team %s kept)" % (src_base, new_base, team))
+
         for name in profiles:
             src = os.path.join(SRC_DIR, name)
             raw = run(
@@ -76,10 +117,23 @@ def main():
             had_der_blob = plist.pop("DER-Encoded-Profile", None) is not None
             plist["DeveloperCertificates"] = [cert_der]
 
+            app_id = plist["Entitlements"]["application-identifier"]
+            assert app_id.startswith(team + "." + src_base), (name, app_id)
+            if new_base != src_base:
+                new_app_id = team + "." + new_base + app_id[len(team + "." + src_base):]
+                plist["Entitlements"]["application-identifier"] = new_app_id
+                for k in ICLOUD_KEYS:
+                    vals = plist["Entitlements"].get(k)
+                    if isinstance(vals, list):
+                        plist["Entitlements"][k] = [
+                            v.replace("iCloud." + src_base, "iCloud." + new_base)
+                            if isinstance(v, str) else v for v in vals
+                        ]
+
             new_plist = os.path.join(tmp, "new.plist")
             with open(new_plist, "wb") as f:
                 plistlib.dump(plist, f)
-            dst = os.path.join(DST_DIR, name)
+            dst = os.path.join(dst_dir, name)
             run(
                 "openssl", "cms", "-sign", "-in", new_plist,
                 "-signer", crt, "-inkey", key,
@@ -97,14 +151,15 @@ def main():
             assert exp > now, name
             assert check["DeveloperCertificates"][0] == cert_der, name
             assert "DER-Encoded-Profile" not in check, name
-            app_id = check["Entitlements"]["application-identifier"]
+            got_app_id = check["Entitlements"]["application-identifier"]
+            if new_base != src_base:
+                assert got_app_id.startswith(team + "." + new_base), got_app_id
             print(
-                "%s: exp %s | app-id %s | aps %s | cert-swapped, der-blob-dropped=%s"
-                % (name, check["ExpirationDate"].date(), app_id,
-                   check["Entitlements"].get("aps-environment"),
-                   had_der_blob)
+                "%s: exp %s | app-id %s | aps %s"
+                % (name, check["ExpirationDate"].date(), got_app_id,
+                   check["Entitlements"].get("aps-environment"))
             )
-    print("wrote %d profiles to %s" % (len(profiles), DST_DIR))
+    print("wrote %d profiles to %s" % (len(profiles), dst_dir))
     return 0
 
 
