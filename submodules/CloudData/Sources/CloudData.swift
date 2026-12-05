@@ -13,10 +13,11 @@ private enum FetchError {
 /// True when entering CloudKit is safe in this process.
 ///
 /// On re-signed device builds (SideStore, LiveContainer) `CKContainer.default()`
-/// traps inside Apple's binary (EXC_BREAKPOINT / SIGTRAP, no NSError delivered)
-/// because the process carries no `com.apple.developer.icloud-container-identifiers`
-/// entitlement, so no container can be resolved. Skipping the fetch keeps those
-/// builds alive; downstream treats the missing data exactly like a failed fetch.
+/// traps inside Apple's binary (EXC_BREAKPOINT / SIGTRAP, no NSError delivered),
+/// typically because the process carries no usable
+/// `com.apple.developer.icloud-container-identifiers` entitlement, so no container
+/// can be resolved. Skipping the fetch keeps those builds alive; downstream
+/// treats the missing data exactly like a failed fetch.
 /// Simulator behavior is intentionally unchanged.
 private func canUseCloudKit() -> Bool {
     #if targetEnvironment(simulator)
