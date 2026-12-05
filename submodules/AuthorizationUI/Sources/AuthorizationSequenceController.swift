@@ -231,6 +231,8 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                         }, error: { error in
                             if let strongSelf = self, let controller = controller {
                                 controller.inProgress = false
+                                // SAM-53: сырая ошибка в лог устройства — видно и без скриншота алерта.
+                                NSLog("[SAM-53] auth.sendCode raw error: \(error)")
                                 
                                 let text: String
                                 var actions: [TextAlertAction] = []
