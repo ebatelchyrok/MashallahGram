@@ -26,8 +26,9 @@
 
 Исходный дефект: `EXC_BREAKPOINT`/`SIGTRAP` внутри Apple CloudKit в
 `fetchRawData` (emergency-DC fetch), доходит только на переподписанных
-билдах без iCloud-entitlement. Фикс пропускает fetch, когда entitlement
-не резолвится; симулятор не тронут.
+билдах, где iCloud недоступен. Фикс (`canUseCloudKit` в
+`submodules/CloudData/Sources/CloudData.swift`) пропускает fetch, когда
+`FileManager.ubiquityIdentityToken == nil`; симулятор не тронут.
 
 - [ ] SideStore (переподпись пользовательским профилем): доход до экрана
       ввода номера, без мгновенного падения на сплэше.

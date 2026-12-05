@@ -1,6 +1,5 @@
 import Foundation
 import CloudKit
-import Security
 import MtProtoKit
 import SwiftSignalKit
 import EncryptionProvider
@@ -12,30 +11,19 @@ private enum FetchError {
 
 /// True when entering CloudKit is safe in this process.
 ///
-/// On re-signed device builds (SideStore, LiveContainer) `CKContainer.default()`
-/// traps inside Apple's binary (EXC_BREAKPOINT / SIGTRAP, no NSError delivered),
-/// typically because the process carries no usable
-/// `com.apple.developer.icloud-container-identifiers` entitlement, so no container
-/// can be resolved. Skipping the fetch keeps those builds alive; downstream
-/// treats the missing data exactly like a failed fetch.
+/// `FileManager.ubiquityIdentityToken` is nil exactly when the process cannot
+/// use iCloud: no usable iCloud entitlement (re-signed builds) or no iCloud
+/// account. Entering CloudKit in that state traps inside Apple's binary
+/// (EXC_BREAKPOINT / SIGTRAP in `CKContainer.default()`, observed on re-signed
+/// device builds in LiveContainer/SideStore) instead of delivering an error.
+/// Skipping the fetch keeps those builds alive; downstream treats the missing
+/// data exactly like a failed fetch (the same nil the error path produces).
 /// Simulator behavior is intentionally unchanged.
 private func canUseCloudKit() -> Bool {
     #if targetEnvironment(simulator)
     return true
     #else
-    guard let task = SecTaskCreateFromSelf(nil) else {
-        return false
-    }
-    guard let rawValue = SecTaskCopyValueForEntitlement(task, "com.apple.developer.icloud-container-identifiers" as CFString, nil) else {
-        return false
-    }
-    if let containers = rawValue as? [String] {
-        return !containers.isEmpty
-    }
-    if let container = rawValue as? String {
-        return !container.isEmpty
-    }
-    return false
+    return FileManager.default.ubiquityIdentityToken != nil
     #endif
 }
 
