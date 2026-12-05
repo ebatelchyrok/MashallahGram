@@ -11,10 +11,11 @@ but runs anywhere with OpenSSL instead of requiring macOS `security`/
   - the stale DER-Encoded-Profile blob is dropped (upstream does the same);
   - the profile is re-signed (CMS, opaque).
 
-With --bundle-id the application-identifier prefix and the iCloud container
-ids are rewritten to a fork bundle id (team id stays); entitlements built
-by Telegram/BUILD already parameterize on the same values, so profile and
-binary stay consistent. Without --bundle-id the source identity is kept.
+With --bundle-id the application-identifier prefix, the iCloud container
+ids and the shared application-group id are rewritten to a fork bundle id
+(team id stays); entitlements built by Telegram/BUILD already parameterize
+on the same values, so profile and binary stay consistent. Without
+--bundle-id the source identity is kept.
 
 Dates are NOT touched: sources already carry fresh dates from
 tools/refresh-fake-profiles.py. Nothing here needs an Apple chain: the sim
@@ -50,6 +51,11 @@ ICLOUD_KEYS = [
     "com.apple.developer.icloud-container-development-container-identifiers",
     "com.apple.developer.ubiquity-container-identifiers",
 ]
+
+# The shared app-group id is bundle-derived too (Telegram/BUILD emits
+# group.<bundle_id>); every source profile carries the single shared group,
+# so a plain src->fork prefix swap keeps the subset relation intact.
+APP_GROUPS_KEY = "com.apple.security.application-groups"
 
 
 def main():
@@ -129,6 +135,14 @@ def main():
                             v.replace("iCloud." + src_base, "iCloud." + new_base)
                             if isinstance(v, str) else v for v in vals
                         ]
+                groups = plist["Entitlements"].get(APP_GROUPS_KEY)
+                if isinstance(groups, list):
+                    old_p, new_p = "group." + src_base, "group." + new_base
+                    plist["Entitlements"][APP_GROUPS_KEY] = [
+                        new_p + v[len(old_p):]
+                        if isinstance(v, str) and v.startswith(old_p) else v
+                        for v in groups
+                    ]
 
             new_plist = os.path.join(tmp, "new.plist")
             with open(new_plist, "wb") as f:
