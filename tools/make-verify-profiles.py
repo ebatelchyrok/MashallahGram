@@ -17,8 +17,10 @@ lane proved openssl-signed profiles pass every consumer, and the device
 lane targets sideloaders (TrollStore/LiveContainer), not the App Store.
 
 Usage: python3 tools/make-verify-profiles.py
-Commits its output (build-system/verify-profiles/*.mobileprovision); the
-private key never leaves this machine.
+Commits its output (build-system/verify-profiles/profiles/*.mobileprovision);
+the private key never leaves this machine. The profiles/ nesting mirrors
+build-system/fake-codesigning: Make.py appends '/profiles' to
+--codesigningInformationPath itself.
 """
 import datetime
 import os
@@ -30,7 +32,7 @@ import tempfile
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC_DIR = os.path.join(REPO_ROOT, "build-system", "fake-codesigning", "profiles")
 CERTS_DIR = os.path.join(REPO_ROOT, "build-system", "fake-codesigning", "certs")
-DST_DIR = os.path.join(REPO_ROOT, "build-system", "verify-profiles")
+DST_DIR = os.path.join(REPO_ROOT, "build-system", "verify-profiles", "profiles")
 
 
 def run(*args, **kwargs):

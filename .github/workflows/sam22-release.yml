@@ -126,9 +126,9 @@ jobs:
         run: |
           set -euo pipefail
           cd /Users/Shared/telegram-ios
-          test -f build-system/verify-profiles/Telegram.mobileprovision || { echo "verify-profiles missing"; exit 1; }
+          test -f build-system/verify-profiles/profiles/Telegram.mobileprovision || { echo "verify-profiles missing"; exit 1; }
           python3 -c "import subprocess,plistlib,datetime,sys
-          raw = subprocess.run(['openssl','smime','-inform','der','-verify','-noverify','-in','build-system/verify-profiles/Telegram.mobileprovision'],capture_output=True,check=True).stdout
+          raw = subprocess.run(['openssl','smime','-inform','der','-verify','-noverify','-in','build-system/verify-profiles/profiles/Telegram.mobileprovision'],capture_output=True,check=True).stdout
           d = plistlib.loads(raw)
           exp = d['ExpirationDate']
           exp = exp if exp.tzinfo else exp.replace(tzinfo=datetime.timezone.utc)
