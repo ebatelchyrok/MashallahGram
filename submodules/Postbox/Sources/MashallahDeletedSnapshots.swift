@@ -33,7 +33,8 @@ public struct MashallahDeletedSnapshot {
 /// recent-deletion affordance, and the text it keeps must not outlive that. Past `capacity` messages the oldest
 /// are dropped, never merged: for a dropped entry the render phase shows no ghost, as before this record existed.
 /// Only the Postbox queue touches it (recorded inside transactions, read by the future render fetch), so it takes
-/// no lock, like `RecentlyDeletedMessages` and `RecentlyEditedMessages`.
+/// no lock, like `RecentlyDeletedMessages` and `RecentlyEditedMessages`. Phase-2 render code reading it off-queue
+/// MUST add locking first, or the read will data-race the queue writes.
 ///
 /// OFF by default keeps it empty: `record` returns before touching any state when the flag is off, and nothing
 /// else in this file reads the flag. Callers also gate before calling, so an off build never even fetches.

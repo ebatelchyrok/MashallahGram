@@ -68,9 +68,11 @@ public struct M3Spring {
 
 /// Standard easing (cubic-bezier control points) for UIViewPropertyAnimator.
 public enum M3Easing {
-    /// emphasized: single-cubic fit for UIViewPropertyAnimator. Reference M-path:
+    /// emphasized: the single-cubic token (emphasized-decelerate) for
+    /// UIViewPropertyAnimator. The full emphasized curve is a two-segment
+    /// M-path (m3.material.io easing tokens):
     /// M 0,0 C 0.05,0 0.133333,0.06 0.166666,0.4 C 0.208333,0.82 0.25,1 1,1
-    public static let emphasized: (Double, Double, Double, Double) = (0.05, 0.7, 0.133333, 1.0)
+    public static let emphasized: (Double, Double, Double, Double) = (0.05, 0.7, 0.1, 1.0)
     public static let standard: (Double, Double, Double, Double) = (0.2, 0.0, 0.0, 1.0)
     public static let legacy: (Double, Double, Double, Double) = (0.4, 0.0, 0.2, 1.0)
 }

@@ -2759,8 +2759,8 @@ private func debugControllerEntries(context: AccountContext?, sharedContext: Sha
         entries.append(.deleteLocalTranscriptions)
         entries.append(.recordDictationAudio(dictationAudio.isEnabled))
         entries.append(.sendDictationAudio(dictationAudio.count))
-        // Rows are appended in stable-id order (ItemListControllerNode asserts it): 114, 115, 121, 122 and 123 are the
-        // highest.
+        // Rows are appended in stable-id order (ItemListControllerNode asserts it): mashallah 124-130
+        // below are the highest in this section.
         entries.append(.callVideoDebugControls(experimentalSettings.callVideoDebugControls))
         entries.append(.groupCallScreenShareAsCamera(experimentalSettings.groupCallScreenShareAsCamera))
         entries.append(.groupCallAv1ScreenSharing(experimentalSettings.groupCallAv1ScreenSharing))

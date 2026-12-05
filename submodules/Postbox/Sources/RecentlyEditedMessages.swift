@@ -14,7 +14,8 @@ import MashallahGates
 /// recorded, by default the deletion record's: a fetch stores no answer older than that (TelegramCore's
 /// `FetchedAnswerAge`), so it finds every edit its answer can predate. Past `capacity` messages the oldest are
 /// dropped: for a dropped entry a fetch stores its answer, as before this record existed. Only the Postbox queue
-/// touches it (inside transactions), so it takes no lock.
+/// touches it (inside transactions), so it takes no lock. Phase-2 history UI reading versions off-queue MUST add
+/// locking first, or the read will data-race the queue writes.
 ///
 /// SAM-25 anti-edit version history (OFF by default): when `MashallahFeatureGates.antiEdit` is on, the replay
 /// records here each version an edit overwrites, keeping the last few snapshots per message id for the phase-2

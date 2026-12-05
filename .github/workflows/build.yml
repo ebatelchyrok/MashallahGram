@@ -10,7 +10,15 @@ jobs:
     runs-on: macos-13
 
     steps:
-      - uses: actions/checkout@v2
+      # Апстрим-лейн вытеснен SAM22-sim/SAM22-release: ниже нет кэша, релиз
+      # брендирован стоком, пины древние. Гард вместо удаления — файл оставлен
+      # как референс апстрима, запускаться ему нельзя.
+      - name: Deprecated lane guard
+        run: |
+          echo "build.yml is superseded by SAM22-sim / SAM22-release; refusing to run."
+          exit 1
+
+      - uses: actions/checkout@v4 # пин свежий, чтобы actionlint не краснел; файл всё равно за гардом выше
         with:
           submodules: 'recursive'
           fetch-depth: '0'

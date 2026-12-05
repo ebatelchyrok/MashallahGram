@@ -1,6 +1,6 @@
 // MashallahGram push relay — Cloudflare Worker prototype (SAM-10/20/21).
 // NOT production: no replay protection beyond a short KV dedupe window.
-// Secrets: BARK_SERVER, BARK_KEY, SUB_PRIV_JWK, SUB_AUTH, ADMIN_TOKEN.
+// Secrets: BARK_SERVER, BARK_KEY, SUB_PRIV_JWK, SUB_PUB (b64url 65-byte uncompressed P-256), SUB_AUTH, ADMIN_TOKEN.
 // KV binding: CONFIG (mode/schedule/exceptions). Fallback: CONFIG_JSON env.
 //
 // Push path: Telegram WebPush(token_type=10, aes128gcm RFC 8291) or
@@ -74,14 +74,18 @@ function b64uToBytes(s) {
   return out;
 }
 
-async function hkdfIkm(auth, ecdhSecret) {
-  const keymat = new Uint8Array(auth.length + ecdhSecret.byteLength);
-  keymat.set(auth, 0);
-  keymat.set(new Uint8Array(ecdhSecret), auth.length);
-  const base = await crypto.subtle.importKey("raw", keymat, "HKDF", false, ["deriveBits"]);
-  return crypto.subtle.deriveBits(
-    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: new TextEncoder().encode("WebPush: info\0") },
-    base, 256);
+// RFC 8291 §3.3 IKM: PRK = Extract(salt=auth, IKM=ecdh), IKM = Expand(PRK, key_info, 32),
+// key_info = "WebPush: info" || 0x00 || ua_pub || as_pub (65-byte uncompressed P-256 each).
+// WebCrypto has no Expand-only call, but L=32 is exactly one HMAC block, so T(1) is the answer.
+async function hkdfIkm(auth, ecdhSecret, uaPub, asPub) {
+  for (const k of [uaPub, asPub]) {
+    if (k.length !== 65 || k[0] !== 4) throw new Error("bad P-256 public key");
+  }
+  const authKey = await crypto.subtle.importKey("raw", auth, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const prk = new Uint8Array(await crypto.subtle.sign("HMAC", authKey, ecdhSecret));
+  const info = new Uint8Array([...new TextEncoder().encode("WebPush: info\0"), ...uaPub, ...asPub, 0x01]);
+  const prkKey = await crypto.subtle.importKey("raw", prk, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return (await crypto.subtle.sign("HMAC", prkKey, info)).slice(0, 32);
 }
 
 // RFC 8291 aes128gcm, single record (Telegram payloads are small).
@@ -92,13 +96,16 @@ async function webpushDecrypt(buf, headers, env) {
     .find((p) => p.startsWith("dh=")).slice(3);
   const priv = await crypto.subtle.importKey("jwk", JSON.parse(env.SUB_PRIV_JWK),
     { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
-  const pub = await crypto.subtle.importKey("raw", b64uToBytes(dhParam),
+  if (!env.SUB_PUB) throw new Error("SUB_PUB not configured");
+  const asPub = b64uToBytes(dhParam);
+  const pub = await crypto.subtle.importKey("raw", asPub,
     { name: "ECDH", namedCurve: "P-256" }, false, []);
   const ecdh = await crypto.subtle.deriveBits({ name: "ECDH", public: pub }, priv, 256);
-  const ikm = await hkdfIkm(b64uToBytes(env.SUB_AUTH), ecdh);
+  const ikm = await hkdfIkm(b64uToBytes(env.SUB_AUTH), ecdh, b64uToBytes(env.SUB_PUB), asPub);
   const data = new Uint8Array(buf);
   const rs = new DataView(data.buffer).getUint32(16);
   const idlen = data[20];
+  if (rs < 18 || data.length < 21 + idlen + rs) throw new Error("record too short");
   const keyid = data.slice(21, 21 + idlen);
   const cekInfo = new Uint8Array([...new TextEncoder().encode("Content-Encoding: aes128gcm\0P-256\0"), keyid.length, ...keyid]);
   const cekBase = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
@@ -107,12 +114,14 @@ async function webpushDecrypt(buf, headers, env) {
   const nonceInfo = new Uint8Array([...new TextEncoder().encode("Content-Encoding: nonce\0P-256\0"), keyid.length, ...keyid]);
   const nonce = await crypto.subtle.deriveBits(
     { name: "HKDF", hash: "SHA-256", salt, info: nonceInfo }, cekBase, 96);
-  const ct = data.slice(21 + idlen, 21 + idlen + rs - 16);
+  // Single record: everything past the header is ciphertext+tag (WebCrypto splits the tag itself).
+  const ct = data.slice(21 + idlen);
   const key = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["decrypt"]);
   const pt = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: nonce }, key, ct));
   let end = pt.length;
-  while (end > 0 && pt[end - 1] === 0) end--; // strip padding, keep 0x02 delim out
-  return pt.slice(0, Math.max(0, end - 1)).buffer;
+  while (end > 0 && pt[end - 1] === 0) end--; // strip zero padding
+  if (end === 0 || pt[end - 1] !== 2) throw new Error("bad padding delimiter");
+  return pt.slice(0, end - 1).buffer;
 }
 
 function deepLink(p) {
@@ -167,6 +176,7 @@ function validConfigPatch(body) {
 }
 
 async function handleAdmin(req, env, url) {
+  if (!env.ADMIN_TOKEN) return unauthorized(); // fail closed: never accept "Bearer undefined"
   if (!bearerOk(req.headers.get("authorization") || "", `Bearer ${env.ADMIN_TOKEN}`)) return unauthorized();
   const cfg = await loadConfig(env);
   if (url.pathname === "/admin/mode" && req.method === "POST") {
@@ -175,8 +185,10 @@ async function handleAdmin(req, env, url) {
       return new Response("bad mode", { status: 400 });
     }
     if (body.ttlMinutes) {
+      const ttl = Number(body.ttlMinutes);
+      if (!Number.isFinite(ttl) || ttl <= 0) return new Response("bad ttl", { status: 400 });
       cfg.ttlMode = body.mode;
-      cfg.ttlUntil = Date.now() + body.ttlMinutes * 60000;
+      cfg.ttlUntil = Date.now() + ttl * 60000;
     } else {
       cfg.mode = body.mode;
       delete cfg.ttlMode;
@@ -216,7 +228,10 @@ export default {
           body = p.alert || p["loc-key"] || p.body || body;
           target = p.url || deepLink(p);
           peer = peerKeyOf(p);
-          dedupeId = p.msg_id || p.message_id || p.version || null;
+          // Dedupe only on real message ids. A constant `version` fallback would drop
+          // distinct pushes as duplicates; unknown schemas skip dedupe (fail-open: a
+          // duplicate is better than a silently lost push).
+          dedupeId = p.msg_id || p.message_id || null;
         } catch (e) {
           // Simple Push or undecryptable: fall back, but say why.
           console.log(JSON.stringify({ evt: "decrypt-fallback", acct, err: String((e && e.message) || e) }));
@@ -228,6 +243,7 @@ export default {
     }
 
     // Dedupe dual-registered channels (token_type 10 + 4) in a short window.
+    // No KV (local dev): dedupe skipped, dual pushes may double-deliver.
     if (dedupeId && env.CONFIG) {
       const seenKey = `seen:${acct}:${dedupeId}`;
       if (await env.CONFIG.get(seenKey)) {
@@ -244,11 +260,19 @@ export default {
     const cfg = await loadConfig(env);
     const { mode, why } = resolveMode(cfg, peer);
     const level = mode === "fast" ? "timeSensitive" : "active";
-    const barkResp = await fetch(env.BARK_SERVER + "/push", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ device_key: env.BARK_KEY, title, body, url: target, sound: "default", group: acct, level }),
-    });
+    const barkBase = env.BARK_SERVER.replace(/\/+$/, "");
+    let barkResp;
+    try {
+      barkResp = await fetch(barkBase + "/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ device_key: env.BARK_KEY, title, body, url: target, sound: "default", group: acct, level }),
+      });
+    } catch (e) {
+      // DNS/TLS/timeout: same 502 contract as a Bark non-2xx, so the sender retries.
+      console.log(JSON.stringify({ evt: "bark-error", acct, receipt_ts, err: String((e && e.message) || e) }));
+      return new Response("bark unreachable", { status: 502 });
+    }
     console.log(JSON.stringify({ evt: "push", acct, mode, why, receipt_ts, bark_status: barkResp.status }));
     // Non-2xx from Bark = push lost: 502 so the sender retries.
     if (!barkResp.ok) return new Response("bark failed", { status: 502 });
