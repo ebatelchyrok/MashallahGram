@@ -32,6 +32,12 @@ on:
       TELEGRAM_API_HASH:
         required: false
 
+# Permissions do NOT propagate from caller jobs into called jobs: without this
+# block the publish step gets the repo default (read) and dies with HTTP 403
+# (прогон 47547425918). Caller keeps its own block; effective = intersection.
+permissions:
+  contents: write
+
 jobs:
   device:
     # Отдельный образ с Xcode 27.x (versions.json пинит 27.1): на macos-15
@@ -170,6 +176,15 @@ jobs:
             --buildNumber="$BUILD_NUMBER" \
             --outputBuildArtifactsPath=build/artifacts-device
 
+      - name: Free build outputs
+        # Output base (десятки ГБ) после сборки мёртв: IPA уже лежит в
+        # build/artifacts-device внутри дерева, дальше bazel не вызывается.
+        # Без этого сейв кэша умирал с No space left on device (47547425918).
+        run: |
+          df -h /private/var/tmp | tail -1
+          rm -rf "$BAZEL_USER_ROOT"
+          df -h /private/var/tmp | tail -1
+
       - name: Save Bazel disk cache
         if: always()
         continue-on-error: true
@@ -233,3 +248,4 @@ jobs:
           echo "### device build finished" >> $GITHUB_STEP_SUMMARY
           echo "macOS billed x10. Cold device build ~500-700 billed-min (est), warm less." >> $GITHUB_STEP_SUMMARY
           if [ -d "$BAZEL_DISK_CACHE" ]; then echo "disk cache size: $(du -sh "$BAZEL_DISK_CACHE" | cut -f1)" >> $GITHUB_STEP_SUMMARY; else echo "disk cache: MISSING" >> $GITHUB_STEP_SUMMARY; fi
+          echo "disk free: $(df -h /private/var/tmp | tail -1 | awk '{print $4}')" >> $GITHUB_STEP_SUMMARY
