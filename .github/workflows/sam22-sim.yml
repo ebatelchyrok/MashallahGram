@@ -97,7 +97,7 @@ jobs:
           # Точный ключ уникален на прогон и никогда не бьётся: тёплый рестарт
           # идёт через префикс ниже. Кэш контентно-адресуемый — чужие записи
           # как хиты не засчитываются.
-          key: bazel-sim-v1-${{ runner.os }}-${{ github.run_id }}
+          key: bazel-sim-v1-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
             bazel-sim-v1-${{ runner.os }}-
 
@@ -164,7 +164,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ env.BAZEL_DISK_CACHE }}
-          key: bazel-sim-v1-${{ runner.os }}-${{ github.run_id }}
+          key: bazel-sim-v1-${{ runner.os }}-${{ github.sha }}
 
       - name: Cost note
         if: always()

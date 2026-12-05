@@ -90,7 +90,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.BAZEL_DISK_CACHE }}
-          key: bazel-device-v1-${{ runner.os }}-${{ github.run_id }}
+          key: bazel-device-v1-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
             bazel-device-v1-${{ runner.os }}-
             bazel-sim-v1-${{ runner.os }}-
@@ -163,7 +163,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ env.BAZEL_DISK_CACHE }}
-          key: bazel-device-v1-${{ runner.os }}-${{ github.run_id }}
+          key: bazel-device-v1-${{ runner.os }}-${{ github.sha }}
 
       - name: Publish GitHub Release
         # gh в Actions требует GH_TOKEN — это автоматический токен прогона
