@@ -200,6 +200,9 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                 guard let self else {
                     return
                 }
+                guard controller?.inProgress == false else {
+                    return
+                }
                 controller?.inProgress = true
                 
                 let disableAuthTokens = self.sharedContext.immediateExperimentalUISettings.disableReloginTokens
@@ -232,8 +235,13 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                                 let text: String
                                 var actions: [TextAlertAction] = []
                                 switch error {
-                                    case .limitExceeded:
-                                        text = strongSelf.presentationData.strings.Login_CodeFloodError
+                                    case let .limitExceeded(info):
+                                        // SAM-53: сырая RPC-ошибка вместо общего текста, иначе причину не отличить.
+                                        if let (code, description) = info {
+                                            text = "\(strongSelf.presentationData.strings.Login_CodeFloodError)\n\(code): \(description)"
+                                        } else {
+                                            text = strongSelf.presentationData.strings.Login_CodeFloodError
+                                        }
                                         actions.append(TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {}))
                                     case .invalidPhoneNumber:
                                         text = strongSelf.presentationData.strings.Login_InvalidPhoneError
@@ -278,7 +286,12 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                                             AuthorizationSequenceController.presentEmailComposeController(sharedContext: strongSelf.sharedContext, address: "recover@telegram.org", subject: strongSelf.presentationData.strings.Login_PhoneBannedEmailSubject(formattedNumber).string, body: strongSelf.presentationData.strings.Login_PhoneBannedEmailBody(formattedNumber, appVersion, systemVersion, locale, mnc).string, from: controller, presentationData: strongSelf.presentationData)
                                         }))
                                     case let .generic(info):
-                                        text = strongSelf.presentationData.strings.Login_UnknownError
+                                        // SAM-53: сырая RPC-ошибка вместо общего текста, иначе причину не отличить.
+                                        if let (code, description) = info {
+                                            text = "\(strongSelf.presentationData.strings.Login_UnknownError)\n\(code): \(description)"
+                                        } else {
+                                            text = strongSelf.presentationData.strings.Login_UnknownError
+                                        }
                                         actions.append(TextAlertAction(type: .genericAction, title: strongSelf.presentationData.strings.Common_OK, action: {}))
                                         actions.append(TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Login_PhoneNumberHelp, action: { [weak controller] in
                                             guard let strongSelf = self, let controller = controller else {
@@ -693,8 +706,13 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                             
                             let text: String
                             switch error {
-                                case .limitExceeded:
-                                    text = strongSelf.presentationData.strings.Login_CodeFloodError
+                                case let .limitExceeded(info):
+                                    // SAM-53: сырая RPC-ошибка вместо общего текста, иначе причину не отличить.
+                                    if let (code, description) = info {
+                                        text = "\(strongSelf.presentationData.strings.Login_CodeFloodError)\n\(code): \(description)"
+                                    } else {
+                                        text = strongSelf.presentationData.strings.Login_CodeFloodError
+                                    }
                                 case .invalidPhoneNumber:
                                     text = strongSelf.presentationData.strings.Login_InvalidPhoneError
                                 case .phoneLimitExceeded:
@@ -708,8 +726,13 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                                     })]
                                 case .phoneBanned:
                                     text = strongSelf.presentationData.strings.Login_PhoneBannedError
-                                case .generic:
-                                    text = strongSelf.presentationData.strings.Login_UnknownError
+                                case let .generic(info):
+                                    // SAM-53: сырая RPC-ошибка вместо общего текста, иначе причину не отличить.
+                                    if let (code, description) = info {
+                                        text = "\(strongSelf.presentationData.strings.Login_UnknownError)\n\(code): \(description)"
+                                    } else {
+                                        text = strongSelf.presentationData.strings.Login_UnknownError
+                                    }
                                 case .timeout:
                                     text = strongSelf.presentationData.strings.Login_NetworkError
                             }
