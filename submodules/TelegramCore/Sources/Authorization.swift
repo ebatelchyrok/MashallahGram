@@ -417,7 +417,7 @@ private func internalResendAuthorizationCode(accountManager: AccountManager<Tele
     return account.network.request(Api.functions.auth.resendCode(flags: flags, phoneNumber: number, phoneCodeHash: hash, reason: mappedReason), automaticFloodWait: false)
     |> mapError { error -> AuthorizationCodeRequestError in
         if error.errorDescription.hasPrefix("FLOOD_WAIT") {
-            return .limitExceeded
+            return .limitExceeded(info: (Int(error.errorCode), error.errorDescription))
         } else if error.errorDescription == "PHONE_NUMBER_INVALID" {
             return .invalidPhoneNumber
         } else if error.errorDescription == "PHONE_NUMBER_FLOOD" {
