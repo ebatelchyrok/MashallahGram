@@ -20,12 +20,19 @@ concurrency:
   group: ci-auto-${{ github.ref }}
   cancel-in-progress: true
 
+# Файл даёт write, но каждая джоба сужается своим блоком ниже: reusable-лейн
+# может только ПОНИЖАТЬ права caller'а, и запрос выше гранта = мгновенный
+# startup_failure (47556172835). device-вызову нужен write (иначе не стартует),
+# но публикует он только при publish=true, а здесь всегда false + форк-PR
+# отсекаются has_secrets — write в авто фактически неиспользуем.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   gates:
     # Один ubuntu-джоб вместо нескольких: биллинг округляет до минуты за джобу.
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -111,6 +118,8 @@ jobs:
     needs: [gates]
     if: needs.gates.outputs.public == 'true' && needs.gates.outputs.has_secrets == 'true'
     uses: ./.github/workflows/reusable-sim-build.yml
+    permissions:
+      contents: read
     with:
       ref: ${{ github.sha }}
     secrets: inherit
@@ -119,6 +128,10 @@ jobs:
     needs: [gates]
     if: needs.gates.outputs.public == 'true' && needs.gates.outputs.has_secrets == 'true'
     uses: ./.github/workflows/reusable-device-build.yml
+    # write обязателен, иначе startup_failure (см. шапку); реально не
+    # используется: publish=false, секретов у форк-PR нет (гейт выше).
+    permissions:
+      contents: write
     with:
       ref: ${{ github.sha }}
       publish: false

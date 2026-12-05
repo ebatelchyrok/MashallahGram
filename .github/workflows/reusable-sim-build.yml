@@ -17,8 +17,8 @@ on:
       TELEGRAM_API_HASH:
         required: false
 
-# Explicit (not inherited from callers): checkout needs read; independent of
-# whatever the repo default is.
+# Точные права джоб этого файла (reusable может только понижать грант caller'а;
+# каждый caller даёт этот скоуп явно). Checkout'у хватает read.
 permissions:
   contents: read
 

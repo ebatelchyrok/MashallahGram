@@ -32,6 +32,9 @@ permissions:
 jobs:
   device:
     uses: ./.github/workflows/reusable-device-build.yml
+    # Явный грант под запрос called-файла: reusable может только понижать.
+    permissions:
+      contents: write
     with:
       ref: ${{ github.ref_name }}
       publish: true

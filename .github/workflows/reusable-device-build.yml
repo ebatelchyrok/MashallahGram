@@ -32,9 +32,10 @@ on:
       TELEGRAM_API_HASH:
         required: false
 
-# Permissions do NOT propagate from caller jobs into called jobs: without this
-# block the publish step gets the repo default (read) and dies with HTTP 403
-# (прогон 47547425918). Caller keeps its own block; effective = intersection.
+# Точные права джоб этого файла. Reusable может только ПОНИЖАТЬ грант caller'а:
+# без блока publish получал дефолт read и умирал с HTTP 403 (47547425918),
+# а запрос выше гранта caller'а = мгновенный startup_failure (47556172835).
+# Каждый caller даёт этот скоуп явно на вызывающей джобе.
 permissions:
   contents: write
 
