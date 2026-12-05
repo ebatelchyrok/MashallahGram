@@ -166,6 +166,10 @@ jobs:
           key: bazel-device-v1-${{ runner.os }}-${{ github.run_id }}
 
       - name: Publish GitHub Release
+        # gh в Actions требует GH_TOKEN — это автоматический токен прогона
+        # (ничего заводить не надо), скоуп ограничен permissions выше.
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cd /Users/Shared/telegram-ios
@@ -189,6 +193,19 @@ jobs:
           else
             echo "no DSYMs emitted, skipping"
           fi
+
+      - name: Upload device IPA artifact (backup)
+        # Запасной путь к IPA на случай, если публикация релиза упадёт:
+        # артефакт всегда рядом. continue-on-error: релиз — основной
+        # артефакт; красный билд из-за бэкапа никому не нужен.
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-ipa
+          path: /Users/Shared/telegram-ios/build/artifacts-device/Telegram.ipa
+          retention-days: 7
+          if-no-files-found: warn
 
       - name: Cost note
         if: always()
