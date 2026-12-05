@@ -59,8 +59,10 @@ jobs:
         run: |
           set -euo pipefail
           V=1.7.7
-          curl -sSL -o /tmp/actionlint.zip "https://github.com/rhysd/actionlint/releases/download/v${V}/actionlint_${V}_linux_amd64.zip"
-          unzip -o -q /tmp/actionlint.zip -d /tmp/actionlint
+          # Linux-ассеты у actionlint — .tar.gz (zip только под Windows);
+          # -f роняет шаг сразу на HTTP-ошибке, а не на распаковке.
+          curl -sSLf -o /tmp/actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/v${V}/actionlint_${V}_linux_amd64.tar.gz"
+          mkdir -p /tmp/actionlint && tar -xzf /tmp/actionlint.tar.gz -C /tmp/actionlint
           /tmp/actionlint/actionlint -no-color '.github/workflows/*.yml'
 
       - name: Syntax-check Python tooling
