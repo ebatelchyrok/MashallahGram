@@ -18,6 +18,7 @@ final class AlertControllerNode: ASDisplayNode {
     private let backgroundNode: ASDisplayNode
     private let contentNode: AlertContentNode
     private let allowInputInset: Bool
+    private var theme: AlertControllerTheme
     
     private var containerLayout: ContainerViewLayout?
     
@@ -25,6 +26,7 @@ final class AlertControllerNode: ASDisplayNode {
     
     init(contentNode: AlertContentNode, theme: AlertControllerTheme, allowInputInset: Bool) {
         self.allowInputInset = allowInputInset
+        self.theme = theme
         
         let dimColor = UIColor(white: 0.0, alpha: 0.5)
         
@@ -48,7 +50,7 @@ final class AlertControllerNode: ASDisplayNode {
         self.rightDimView.backgroundColor = dimColor
         
         self.containerNode = ASDisplayNode()
-        self.containerNode.layer.cornerRadius = 14.0
+        self.containerNode.layer.cornerRadius = self.theme.containerCornerRadius
         self.containerNode.layer.masksToBounds = true
         
         self.backgroundNode = ASDisplayNode()
@@ -106,8 +108,10 @@ final class AlertControllerNode: ASDisplayNode {
     }
     
     func updateTheme(_ theme: AlertControllerTheme) {
+        self.theme = theme
         self.effectView.effect = UIBlurEffect(style: theme.backgroundType == .light ? .light : .dark)
         self.backgroundNode.backgroundColor = theme.backgroundColor
+        self.containerNode.layer.cornerRadius = theme.containerCornerRadius
         self.contentNode.updateTheme(theme)
     }
     
@@ -129,7 +133,7 @@ final class AlertControllerNode: ASDisplayNode {
             self.existingAlertControllerNode = nil
         } else {
             self.centerDimView.backgroundColor = nil
-            self.centerDimView.image = generateStretchableFilledCircleImage(radius: 16.0, color: nil, backgroundColor: UIColor(white: 0.0, alpha: 0.5))
+            self.centerDimView.image = generateStretchableFilledCircleImage(radius: self.theme.containerCornerRadius, color: nil, backgroundColor: UIColor(white: 0.0, alpha: 0.5))
             self.centerDimView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3)
             
             self.topDimView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3)
@@ -139,11 +143,18 @@ final class AlertControllerNode: ASDisplayNode {
             self.containerNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.25)/*, completion: { [weak self] finished in
                 if finished {
                     self?.centerDimView.backgroundColor = nil
-                    self?.centerDimView.image = generateStretchableFilledCircleImage(radius: 16.0, color: nil, backgroundColor: UIColor(white: 0.0, alpha: 0.5))
+                    self?.centerDimView.image = generateStretchableFilledCircleImage(radius: self?.theme.containerCornerRadius ?? 14.0, color: nil, backgroundColor: UIColor(white: 0.0, alpha: 0.5))
                 }
             })*/
-            self.containerNode.layer.animateSpring(from: 0.8 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: 0.5, initialVelocity: 0.0, removeOnCompletion: true, additive: false, completion: nil)
-            self.dimContainerView.layer.animateSpring(from: 0.8 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: 0.5, initialVelocity: 0.0, removeOnCompletion: true, additive: false, completion: nil)
+            let presentMotion = self.theme.motion
+            var presentStiffness: CGFloat = 900.0
+            var presentDamping: CGFloat = 88.0
+            if case let .customSpring(_, stiffness, damping, _) = presentMotion.presentCurve {
+                presentStiffness = stiffness
+                presentDamping = damping
+            }
+            self.containerNode.layer.animateSpring(from: 0.8 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: presentMotion.presentDuration, initialVelocity: 0.0, stiffness: presentStiffness, damping: presentDamping, removeOnCompletion: true, additive: false, completion: nil)
+            self.dimContainerView.layer.animateSpring(from: 0.8 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: presentMotion.presentDuration, initialVelocity: 0.0, stiffness: presentStiffness, damping: presentDamping, removeOnCompletion: true, additive: false, completion: nil)
         }
     }
     
@@ -158,10 +169,11 @@ final class AlertControllerNode: ASDisplayNode {
         self.leftDimView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3, removeOnCompletion: false)
         self.rightDimView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3, removeOnCompletion: false)
         self.containerNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3, removeOnCompletion: false)
-        self.containerNode.layer.animateScale(from: 1.0, to: 0.8, duration: 0.4, removeOnCompletion: false, completion: { _ in
+        let dismissMotion = self.theme.motion
+        self.containerNode.layer.animateScale(from: 1.0, to: 0.8, duration: dismissMotion.dismissDuration, mediaTimingFunction: dismissMotion.dismissCurve.mediaTimingFunction, removeOnCompletion: false, completion: { _ in
             completion()
         })
-        self.dimContainerView.layer.animateScale(from: 1.0, to: 0.8, duration: 0.4, removeOnCompletion: false)
+        self.dimContainerView.layer.animateScale(from: 1.0, to: 0.8, duration: dismissMotion.dismissDuration, mediaTimingFunction: dismissMotion.dismissCurve.mediaTimingFunction, removeOnCompletion: false)
     }
     
     func containerLayoutUpdated(_ layout: ContainerViewLayout, transition: ContainedViewLayoutTransition) {

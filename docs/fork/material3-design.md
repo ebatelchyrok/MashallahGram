@@ -43,8 +43,11 @@
   иконка навигации. FAB — новый элемент.
 - Диалоги/sheets: `Display/Source/ActionSheetController.swift`
   (`ActionSheetControllerTheme(presentationData)`) — рестайл здесь.
-- Свитчи/слайдеры/segmented: `ItemListSwitchItem.swift` через
-  `list.itemSwitchColors`.
+- Свитчи: закрыты без кода — `SwitchNode` это нативный UISwitch (pill из коробки),
+  цвета `frame/content/handle` идут из `list.itemSwitchColors` у всех владельцев,
+  т.е. через seed-деривацию; точные метрики M3 — отступление 4 в чеклисте.
+  Слайдеры (`sliderView` + `itemAccentColor`, кастомная геометрия) и segmented —
+  только с симулятором.
 - Иконки: `BundleIconComponent.swift` — ассеты по имени+tint, Material
   Symbols не подключены. Открыто: путь каталога `.xcassets` для маппинга.
 - Press: `Display/Source/HighlightableButton.swift:16` — alpha 0.4↔1.0,
@@ -76,23 +79,51 @@
   Host-тест `MashallahM3Tests` (векторы + якоря сида 6750A4 + контраст ≥3:1);
   запустить на первой зелёной сборке.
 - Хук: `ExperimentalUISettings.m3EnabledOverride?/m3SeedArgb?/m3Expressive?`
-  (опциональные — старые настройки декодятся), `m3OverrideFromExperimentalSettings`
+  (опциональные — старые настройки декодятся; decode+encode починены, ключи
+  переживают рестарт), `m3OverrideFromExperimentalSettings`
   + `applyMashallahM3` в `MakePresentationTheme.swift` (реюз
-  accent/bubble-механики `.attheme`), проводка в `PresentationData.swift:427`.
+  accent/bubble-механики `.attheme`), проводка в `PresentationData.swift:427`
+  (initial), в живом `updatedPresentationData` (подписка на experimental-настройки
+  + `m3:`) и в bubbleless-пути (`makeBubblelessPresentationTheme(m3:)`).
   По умолчанию OFF — попиксельно текущее поведение.
+- Достижимость (SAM-54): ряды `m3Enabled`/`m3Seed` в experiments-секции
+  `DebugController` (switch + disclosure с 4 пресетами сида, stableId 124/125,
+  только штатные символы файла — BUILD не тронут). Без них M3 нечем включить;
+  смена сида/тумблера перекрашивает живьём, рестарт не нужен.
 - Выбор спеки: 2021 TonalSpot как baseline (гугловский дефолт);
   2025-вариант (другие хромы) — осознанно не взят, зафиксировать при ревью.
+- SAM-54: Expressive — дефолт включённого M3 (`m3Expressive ?? true`,
+  обязателен, не опция). Чеклист покрытия — `docs/fork/material3-expressive-checklist.md`.
 
-## Компоненты: привязки токенов (следующий шаг, нужен симулятор)
+## Компоненты: привязки токенов (sheets в коде, верификация — симулятор)
 
-- FAB чат-листа (Expressive hero-moment, medium 48pt, контейнер
-  `primaryContainer`, форма 16pt): нового узла нет — собрать из
-  `BundleIconComponent` + `M3StateLayer.pressed` поверх
-  `ChatListController` (точка: рядом с compose-иконкой :442).
-- Sheets/диалоги: `ActionSheetControllerTheme` ← scheme surface-container
-  роли + скругление 28pt; кнопки — `primary`/`onPrimary`.
-- Ripple: заменить alpha-пресс `HighlightableButton:16` на tint +
-  `M3StateLayer.pressed` (0.10); тот же паттерн для ячеек списков.
+- FAB чат-листа (Expressive hero-moment): приземлён в
+  `ChatListUI/.../ChatListController.swift` (`updateM3Fab`,
+  `HighlightableButton`-узел, действие `composePressed()`; nav-кнопка compose
+  скрыта гейтом `m3Active` и в `:442`, и в живом `updateChatList` —
+  дубликата нет). Medium 48 (`M3Fab.mediumSize`), контейнер `primaryContainer`
+  (fills[0] через `M3RecolorInputs`), форма 16 (`M3Fab.containerShape`), тень
+  M3-elevation, пресс — `M3StateLayer.pressed`, accessibility; отступ —
+  safe + intrinsic (таб-бар не перекрывает). Крайние состояния (редактирование,
+  поиск, превью) прячут compose и в stock — паритет. Покадровая проверка —
+  симулятор/CI (AGENTS.md).
+- Sheets: сделано в коде — `ActionSheetControllerTheme.groupCornerRadius`
+  (`M3Shape.extraLarge` = 28 при `PresentationTheme.m3Active`, иначе stock 16),
+  маппинг в `ComponentsThemes.swift`, применение в `ActionSheetItemGroupNode`
+  (clip + dim-радиус). Диалоги: сделано в коде —
+  `AlertControllerTheme.containerCornerRadius` (28 при `m3Active`, иначе stock 14),
+  маппинг в `ComponentsThemes.swift`, применение в `AlertControllerNode`
+  (container + оба dim-радиуса + `updateTheme`). Меню: сделано в коде —
+  `PresentationThemeContextMenu.containerCornerRadius` (4 при M3, иначе stock 14),
+  запекается в `applyMashallahM3`, применение в `ContextActionsContainerNode`
+  (init + `updateTheme`), без новых импортов/зависимостей;
+- Ripple: сделано в коде — alpha-пресс заменён на `M3StateLayer.pressed`
+  (0.10) в `HighlightableButton`/`HighlightableButtonNode`
+  (оверлей синхронизируется в `layoutSubviews`/`layout`, радиус — от формы;
+  `didSet` обновляет видимый оверлей) и в `NavigationButtonComponent.View`
+  (радиус — от формы кнопки, иначе пилюля); тот же токен — в segmented
+  (`SegmentedControlTheme.pressOverlayColor`) и кнопке пустого состояния
+  чат-листа. Покадровая проверка — симулятор/CI.
 - Motion: длительности/кривые из `M3MotionDuration`/`M3Easing`,
   спринги `M3Spring` для hero-переходов; `reduceMotion` уже гасит анимации.
 - Всё это — код только после зелёной сборки + покадровой проверки

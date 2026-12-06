@@ -312,7 +312,9 @@ public func customizeDefaultDarkPresentationTheme(theme: PresentationTheme, edit
         )
     )
     
-    return PresentationTheme(
+    // Full-init rebuild: carry the M3 gate and post-hoc flags (same carry as
+    // DefaultAccentPresentationData) so re-customizing an M3 theme keeps them.
+    let result = PresentationTheme(
         name: title.flatMap { .custom($0) } ?? theme.name,
         index: theme.index,
         referenceTheme: theme.referenceTheme,
@@ -327,8 +329,12 @@ public func customizeDefaultDarkPresentationTheme(theme: PresentationTheme, edit
         contextMenu: theme.contextMenu,
         inAppNotification: theme.inAppNotification,
         chart: theme.chart,
-        preview: theme.preview
+        preview: theme.preview,
+        m3Active: theme.m3Active
     )
+    result.forceSync = theme.forceSync
+    result.starGift = theme.starGift
+    return result
 }
 
 public let defaultDarkWallpaperGradientColors: [UIColor] = [

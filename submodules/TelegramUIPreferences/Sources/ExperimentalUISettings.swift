@@ -148,7 +148,8 @@ public struct ExperimentalUISettings: Codable, Equatable {
     public var m3EnabledOverride: Bool?
     /// M3 seed color, ARGB. nil = M3 baseline purple.
     public var m3SeedArgb: UInt32?
-    /// M3 Expressive variant (bolder palettes). nil = standard TonalSpot.
+    /// M3 Expressive variant (bolder palettes). SAM-54: mandatory when M3 is on,
+    /// so nil = expressive (override pins it off only when explicitly false).
     public var m3Expressive: Bool?
     
     public static let concurrentAudioSessionDefaultsKey = "telegram.experimental.concurrentAudioSession"
@@ -475,6 +476,12 @@ public struct ExperimentalUISettings: Codable, Equatable {
         self.groupCallCaptionsEnabled = try container.decodeIfPresent(Bool.self, forKey: "groupCallCaptionsEnabled") ?? false
         self.groupCallCaptionsLocale = try container.decodeIfPresent(String.self, forKey: "groupCallCaptionsLocale")
         self.concurrentAudioSession = try container.decodeIfPresent(Bool.self, forKey: "concurrentAudioSession") ?? true
+        // Mashallah M3 keys are optional: old blobs without them still decode (nil = off).
+        // Seed goes through Int32 (bitPattern): house convention for ARGB
+        // (PresentationThemeSettings.accentColor), the store has no UInt32.
+        self.m3EnabledOverride = try container.decodeIfPresent(Bool.self, forKey: "m3EnabledOverride")
+        self.m3SeedArgb = try container.decodeIfPresent(Int32.self, forKey: "m3SeedArgb").map { UInt32(bitPattern: $0) }
+        self.m3Expressive = try container.decodeIfPresent(Bool.self, forKey: "m3Expressive")
     }
     
     public func encode(to encoder: Encoder) throws {
@@ -556,6 +563,9 @@ public struct ExperimentalUISettings: Codable, Equatable {
         try container.encode(self.groupCallCaptionsEnabled, forKey: "groupCallCaptionsEnabled")
         try container.encodeIfPresent(self.groupCallCaptionsLocale, forKey: "groupCallCaptionsLocale")
         try container.encode(self.concurrentAudioSession, forKey: "concurrentAudioSession")
+        try container.encodeIfPresent(self.m3EnabledOverride, forKey: "m3EnabledOverride")
+        try container.encodeIfPresent(self.m3SeedArgb.map { Int32(bitPattern: $0) }, forKey: "m3SeedArgb")
+        try container.encodeIfPresent(self.m3Expressive, forKey: "m3Expressive")
     }
 }
 

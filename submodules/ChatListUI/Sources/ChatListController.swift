@@ -64,6 +64,7 @@ import GlobalControlPanelsContext
 import AlertComponent
 import AlertHeaderComponent
 import AvatarComponent
+import MashallahM3
 
 private final class ContextControllerContentSourceImpl: ContextControllerContentSource {
     let controller: ViewController
@@ -101,6 +102,8 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     }
     
     private var validLayout: ContainerViewLayout?
+    /// M3 Expressive FAB (floating compose). Stock keeps the nav-bar icon.
+    private var m3FabButton: HighlightableButton?
     
     public let context: AccountContext
     private let controlsHistoryPreload: Bool
@@ -439,13 +442,15 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                         }
                     )
                     
-                    self.primaryContext?.rightButton = NavigationBarComponent.Button(id: "compose",
-                        content: .icon(imageName: "Chat List/ComposeIcon"),
-                        tint: .accent,
-                        action: { [weak self] _ in
-                            self?.composePressed()
-                        }
-                    )
+                    if !self.presentationData.theme.m3Active {
+                        self.primaryContext?.rightButton = NavigationBarComponent.Button(id: "compose",
+                            content: .icon(imageName: "Chat List/ComposeIcon"),
+                            tint: .accent,
+                            action: { [weak self] _ in
+                                self?.composePressed()
+                            }
+                        )
+                    }
                     
                     //let backBarButtonItem = UIBarButtonItem(title: self.presentationData.strings.DialogList_Title, style: .plain, target: nil, action: nil)
                     //backBarButtonItem.accessibilityLabel = self.presentationData.strings.Common_Back
@@ -3470,6 +3475,68 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         let navigationBarHeight: CGFloat = 0.0
         
         self.chatListDisplayNode.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, visualNavigationHeight: navigationBarHeight, cleanNavigationBarHeight: navigationBarHeight, storiesInset: 0.0, transition: transition)
+        
+        self.updateM3Fab(layout: layout, transition: transition)
+    }
+    
+    /// M3 Expressive FAB: a floating compose action (medium size, container
+    /// shape, primary-container tones) over the chat list. Only while M3 is
+    /// on; the stock nav-bar compose icon stays hidden then to avoid a
+    /// duplicate (updateChatList gates it on the same flag). Shown in the
+    /// root list's resting state only; editing, search and preview hide
+    /// compose in stock too. Bottom offset clears the tab bar:
+    /// `intrinsicInsets.bottom` carries its height on top of the system safe
+    /// area (cf. ViewControllerComponent's additive layout).
+    private func updateM3Fab(layout: ContainerViewLayout, transition: ContainedViewLayoutTransition) {
+        guard self.isViewLoaded else {
+            return
+        }
+        let theme = self.presentationData.theme
+        var showFab = false
+        if case let .chatList(groupId) = self.location, groupId == .root, theme.m3Active, !self.previewing, !self.chatListDisplayNode.isEditing, self.chatListDisplayNode.searchDisplayController == nil {
+            showFab = true
+        }
+        guard showFab else {
+            if let button = self.m3FabButton {
+                button.removeFromSuperview()
+                self.m3FabButton = nil
+            }
+            return
+        }
+        let button: HighlightableButton
+        if let current = self.m3FabButton {
+            button = current
+        } else {
+            button = HighlightableButton(frame: CGRect())
+            button.addTarget(self, action: #selector(self.m3FabPressed), for: .touchUpInside)
+            self.m3FabButton = button
+            self.view.addSubview(button)
+        }
+        // M3RecolorInputs maps bubbleArgb[0] to scheme.primaryContainer, so the
+        // first outgoing fill IS the primary-container tone and the outgoing
+        // ink is its on-container text (tone pair, >= 3:1 per
+        // MashallahM3Tests.testSchemeContrastPairs). Fallback is the accent
+        // fill (scheme.primary), likewise distinct from the list surface.
+        let fills = theme.chat.message.outgoing.bubble.withWallpaper.fill
+        let container = fills.first ?? theme.list.itemCheckColors.fillColor
+        let content = theme.chat.message.outgoing.primaryTextColor
+        button.backgroundColor = container
+        button.layer.cornerRadius = CGFloat(MashallahM3.M3Fab.containerShape)
+        button.layer.shadowColor = UIColor.black.cgColor
+        button.layer.shadowOpacity = 0.25
+        button.layer.shadowRadius = 4.0
+        button.layer.shadowOffset = CGSize(width: 0.0, height: 2.0)
+        button.m3PressOverlayColor = content.withAlphaComponent(CGFloat(MashallahM3.M3StateLayer.pressed))
+        button.setImage(generateTintedImage(image: UIImage(bundleImageName: "Chat List/ComposeIcon"), color: content), for: .normal)
+        button.accessibilityLabel = self.presentationData.strings.ChatList_EmptyChatListNewMessage
+        let fabSize: CGFloat = CGFloat(MashallahM3.M3Fab.mediumSize)
+        let bottomChrome = layout.safeInsets.bottom + layout.intrinsicInsets.bottom
+        let fabFrame = CGRect(origin: CGPoint(x: layout.size.width - layout.safeInsets.right - 16.0 - fabSize, y: layout.size.height - bottomChrome - 16.0 - fabSize), size: CGSize(width: fabSize, height: fabSize))
+        transition.updateFrame(view: button, frame: fabFrame)
+    }
+    
+    @objc private func m3FabPressed() {
+        self.composePressed()
     }
     
     override public func navigationStackConfigurationUpdated(next: [ViewController]) {
@@ -7677,6 +7744,12 @@ private final class ChatListLocationContext {
                             self?.parentController?.editPressed()
                         }
                     )
+                } else if presentationData.theme.m3Active {
+                    // M3 Expressive: compose lives on the floating FAB
+                    // (updateM3Fab); the nav icon stays hidden to avoid a
+                    // duplicate action. Edge states (editing, search,
+                    // preview) hide compose in stock too, so this is parity.
+                    self.rightButton = nil
                 } else {
                     self.rightButton = NavigationBarComponent.Button(id: "compose",
                         content: .icon(imageName: "Chat List/ComposeIcon"),

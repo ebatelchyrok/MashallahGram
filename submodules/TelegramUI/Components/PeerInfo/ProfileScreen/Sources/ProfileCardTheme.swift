@@ -17,5 +17,10 @@ func profileCardTheme(base: PresentationTheme, colors: ProfileInfoCardView.Color
         checkmarkColor: colors.label,
         muteIconColor: colors.label
     )
-    return PresentationTheme(name: base.name, index: base.index, referenceTheme: base.referenceTheme, overallDarkAppearance: base.overallDarkAppearance, intro: base.intro, passcode: base.passcode, rootController: base.rootController, list: base.list, chatList: chatList, chat: base.chat, actionSheet: base.actionSheet, contextMenu: base.contextMenu, inAppNotification: base.inAppNotification, chart: base.chart, preview: base.preview)
+    // Full-init rebuild: carry the M3 gate and post-hoc flags so the card keeps
+    // the M3 treatment of its base theme.
+    let result = PresentationTheme(name: base.name, index: base.index, referenceTheme: base.referenceTheme, overallDarkAppearance: base.overallDarkAppearance, intro: base.intro, passcode: base.passcode, rootController: base.rootController, list: base.list, chatList: chatList, chat: base.chat, actionSheet: base.actionSheet, contextMenu: base.contextMenu, inAppNotification: base.inAppNotification, chart: base.chart, preview: base.preview, m3Active: base.m3Active)
+    result.forceSync = base.forceSync
+    result.starGift = base.starGift
+    return result
 }

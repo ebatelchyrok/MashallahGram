@@ -54,6 +54,28 @@ public enum ContainedViewLayoutTransitionCurve: Equatable, Hashable {
     }
 }
 
+/// M3 motion binding for overlay transitions (sheets/dialogs/menus): durations
+/// in seconds with explicit bezier curves. Stock defaults reproduce the
+/// pre-M3 behavior exactly; the M3 mapping supplies emphasized/accelerate.
+public struct M3MotionStyle: Equatable, Hashable {
+    public let presentDuration: Double
+    public let presentCurve: ContainedViewLayoutTransitionCurve
+    public let dismissDuration: Double
+    public let dismissCurve: ContainedViewLayoutTransitionCurve
+    
+    public init(presentDuration: Double, presentCurve: ContainedViewLayoutTransitionCurve, dismissDuration: Double, dismissCurve: ContainedViewLayoutTransitionCurve) {
+        self.presentDuration = presentDuration
+        self.presentCurve = presentCurve
+        self.dismissDuration = dismissDuration
+        self.dismissCurve = dismissCurve
+    }
+    
+    /// Sheets: bounds spring 0.5 in, 0.35 ease-out; dim fades alongside.
+    public static let stockSheet = M3MotionStyle(presentDuration: 0.5, presentCurve: .spring, dismissDuration: 0.35, dismissCurve: .easeInOut)
+    /// Dialogs: spring scale 0.5 in, 0.4 ease-out.
+    public static let stockDialog = M3MotionStyle(presentDuration: 0.5, presentCurve: .spring, dismissDuration: 0.4, dismissCurve: .easeInOut)
+}
+
 public extension ContainedViewLayoutTransitionCurve {
     func solve(at offset: CGFloat) -> CGFloat {
         switch self {

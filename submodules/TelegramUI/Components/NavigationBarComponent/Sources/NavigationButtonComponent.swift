@@ -63,6 +63,9 @@ final class NavigationButtonComponent: Component {
         private var iconSource: IconSource?
 
         private var hostedNode: ASDisplayNode?
+        /// M3 pressed state layer from the bar theme (nil = stock 0.6 dim).
+        private var pressOverlayColor: UIColor?
+        private var pressOverlayView: UIView?
         
         override var accessibilityLabel: String? {
             get {
@@ -93,6 +96,10 @@ final class NavigationButtonComponent: Component {
                 guard let self else {
                     return
                 }
+                if let overlayColor = self.pressOverlayColor {
+                    self.setPressOverlayVisible(highlighted, color: overlayColor)
+                    return
+                }
                 var contentViews: [UIView] = [self.textView, self.customView?.view, self.iconView].compactMap { $0 }
                 if let hostedNode = self.hostedNode, (hostedNode as? NavigationButtonCustomDisplayNode)?.isHighlightable ?? true {
                     contentViews.append(hostedNode.view)
@@ -116,6 +123,50 @@ final class NavigationButtonComponent: Component {
 
         @objc private func pressed() {
             self.component?.pressed(self)
+        }
+
+        /// The overlay follows the button's own shape: an explicit layer
+        /// radius when the button sets one, otherwise the pill the bar's
+        /// buttons use. Never a fixed pill regardless of shape.
+        private func resolvedOverlayCornerRadius() -> CGFloat {
+            if self.layer.cornerRadius > 0.0 {
+                return self.layer.cornerRadius
+            }
+            return floor(self.bounds.height / 2.0)
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            if let overlay = self.pressOverlayView {
+                overlay.frame = self.bounds
+                overlay.layer.cornerRadius = self.resolvedOverlayCornerRadius()
+            }
+        }
+
+        private func setPressOverlayVisible(_ visible: Bool, color: UIColor) {
+            if visible {
+                let overlay: UIView
+                if let current = self.pressOverlayView {
+                    overlay = current
+                } else {
+                    overlay = UIView()
+                    overlay.isUserInteractionEnabled = false
+                    overlay.layer.masksToBounds = true
+                    self.pressOverlayView = overlay
+                    self.insertSubview(overlay, at: 0)
+                }
+                overlay.backgroundColor = color
+                overlay.layer.cornerRadius = self.resolvedOverlayCornerRadius()
+                overlay.frame = self.bounds
+                overlay.alpha = 1.0
+            } else if let overlay = self.pressOverlayView {
+                overlay.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, completion: { [weak self, weak overlay] _ in
+                    if self?.pressOverlayView === overlay {
+                        overlay?.removeFromSuperview()
+                        self?.pressOverlayView = nil
+                    }
+                })
+            }
         }
 
         /// Takes the hosted node back once its loan has ended (`NavigationBarNodeLoan.end`).
@@ -220,6 +271,7 @@ final class NavigationButtonComponent: Component {
             self.isEnabled = component.isEnabled
 
             let environmentValue = environment[NavigationButtonEnvironment.self].value
+            self.pressOverlayColor = environmentValue.theme.pressOverlayColor
             let color = component.color
             // Rebuilt on a color change, not on a new theme object: a host may recreate an equal theme every update.
             let colorUpdated = self.currentColor != color
