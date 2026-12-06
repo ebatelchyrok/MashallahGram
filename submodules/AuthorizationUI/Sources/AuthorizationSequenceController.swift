@@ -53,6 +53,14 @@ private func sam53AuthCodeErrorLog(_ error: AuthorizationCodeRequestError, opera
     }
 }
 
+// SAM-72: секунды FLOOD_WAIT_<n> из описания сервера; nil для остальных ошибок.
+private func sam72FloodWaitSeconds(_ description: String) -> Int? {
+    guard description.hasPrefix("FLOOD_WAIT_") else {
+        return nil
+    }
+    return Int(description.dropFirst("FLOOD_WAIT_".count))
+}
+
 private enum InnerState: Equatable {
     case state(UnauthorizedAccountStateContents)
     case authorized
@@ -75,6 +83,35 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
     private var stateDisposable: Disposable?
     private let actionDisposable = MetaDisposable()
     private var applicationStateDisposable: Disposable?
+
+    // SAM-72: пока активен серверный FLOOD_WAIT — повторные sendCode/resendCode
+    // запрещены. Один тап — один запрос, страхующий блок переживает смену экранов.
+    private var sam72SendCodeBlockedUntil: Date?
+    private var sam72SendCodeBlockedRawLog: String?
+
+    // SAM-72: кнопка копирования точного кода ошибки сервера в алерт.
+    // Заголовок — существующая строка, новых ключей локализации не требуется.
+    private func sam72CopyErrorAction(rawLog: String) -> TextAlertAction {
+        let title = self.presentationData.strings.Conversation_ContextMenuCopy
+        return TextAlertAction(type: .genericAction, title: title, action: {
+            UIPasteboard.general.string = rawLog
+        })
+    }
+
+    // SAM-72: повторный тап во время FLOOD_WAIT — показать остаток, без запроса.
+    // Возвращает true, если запрос заблокирован и слать ничего не надо.
+    private func sam72PresentFloodWaitBlocked(controller: ViewController) -> Bool {
+        guard let blockedUntil = self.sam72SendCodeBlockedUntil, Date() < blockedUntil else {
+            return false
+        }
+        let remaining = max(1, Int(blockedUntil.timeIntervalSince(Date()).rounded(.up)))
+        let rawLog = self.sam72SendCodeBlockedRawLog ?? "[SAM-72] auth.sendCode blocked"
+        controller.present(textAlertController(sharedContext: self.sharedContext, title: nil, text: "\(self.presentationData.strings.Login_CodeFloodError) [retry in \(remaining)s]\n\(rawLog)", actions: [
+            self.sam72CopyErrorAction(rawLog: rawLog),
+            TextAlertAction(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})
+        ]), in: .window(.root))
+        return true
+    }
     
     private var didPlayPresentationAnimation = false
     
@@ -228,6 +265,11 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                 guard let controller, !controller.inProgress else {
                     return
                 }
+                // SAM-72: FLOOD_WAIT ещё активен — не слать повторный sendCode.
+                if self.sam72PresentFloodWaitBlocked(controller: controller) {
+                    controller.dismissConfirmation()
+                    return
+                }
                 controller.inProgress = true
                 
                 let disableAuthTokens = self.sharedContext.immediateExperimentalUISettings.disableReloginTokens
@@ -257,13 +299,19 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                             if let strongSelf = self, let controller = controller {
                                 controller.inProgress = false
                                 // SAM-53: сырая ошибка в лог устройства — явные code/description, диагноз для device-прогона.
-                                NSLog("%@", sam53AuthCodeErrorLog(error, operation: "auth.sendCode"))
+                                // SAM-72: та же строка — в UI и в буфер обмена, владелец не может прислать NSLog.
+                                let rawLog = sam53AuthCodeErrorLog(error, operation: "auth.sendCode")
+                                NSLog("%@", rawLog)
+                                if case let .limitExceeded(info) = error, let seconds = sam72FloodWaitSeconds(info.1) {
+                                    strongSelf.sam72SendCodeBlockedUntil = Date().addingTimeInterval(TimeInterval(seconds))
+                                    strongSelf.sam72SendCodeBlockedRawLog = rawLog
+                                }
 
                                 let text: String
                                 var actions: [TextAlertAction] = []
                                 switch error {
-                                    case let .limitExceeded(info):
-                                        text = "\(strongSelf.presentationData.strings.Login_CodeFloodError) [code=\(info.0) description=\(info.1)]"
+                                    case .limitExceeded:
+                                        text = strongSelf.presentationData.strings.Login_CodeFloodError
                                         actions.append(TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {}))
                                     case .invalidPhoneNumber:
                                         text = strongSelf.presentationData.strings.Login_InvalidPhoneError
@@ -339,7 +387,9 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                                             controller.present(strongSelf.sharedContext.makeProxySettingsController(sharedContext: strongSelf.sharedContext, account: strongSelf.account), in: .window(.root), with: ViewControllerPresentationArguments(presentationAnimation: .modalSheet))
                                         }))
                                 }
-                                (controller.navigationController as? NavigationController)?.presentOverlay(controller: textAlertController(sharedContext: strongSelf.sharedContext, title: nil, text: text, actions: actions), inGlobal: true, blockInteraction: true)
+                                // SAM-72: точный код сервера — в текст алерта и в буфер обмена.
+                                actions.append(strongSelf.sam72CopyErrorAction(rawLog: rawLog))
+                                (controller.navigationController as? NavigationController)?.presentOverlay(controller: textAlertController(sharedContext: strongSelf.sharedContext, title: nil, text: "\(text)\n\(rawLog)", actions: actions), inGlobal: true, blockInteraction: true)
                                 
                                 controller.dismissConfirmation()
                             }
@@ -697,6 +747,10 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
         }
         controller.requestNextOption = { [weak self, weak controller] in
             if let strongSelf = self {
+                // SAM-72: FLOOD_WAIT ещё активен — не слать повторный resendCode.
+                if let controller, strongSelf.sam72PresentFloodWaitBlocked(controller: controller) {
+                    return
+                }
                 if previousCodeType != nil && isPrevious {
                     strongSelf.actionDisposable.set(togglePreviousCodeEntry(account: strongSelf.account).start())
                     return
@@ -722,14 +776,20 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                         if let strongSelf = self, let controller = controller {
                             controller.inProgress = false
                             // SAM-53: сырая ошибка в лог устройства — явные code/description, диагноз для device-прогона.
-                            NSLog("%@", sam53AuthCodeErrorLog(error, operation: "auth.resendCode"))
+                            // SAM-72: та же строка — в UI и в буфер обмена, владелец не может прислать NSLog.
+                            let rawLog = sam53AuthCodeErrorLog(error, operation: "auth.resendCode")
+                            NSLog("%@", rawLog)
+                            if case let .limitExceeded(info) = error, let seconds = sam72FloodWaitSeconds(info.1) {
+                                strongSelf.sam72SendCodeBlockedUntil = Date().addingTimeInterval(TimeInterval(seconds))
+                                strongSelf.sam72SendCodeBlockedRawLog = rawLog
+                            }
 
                             var actions: [TextAlertAction] = [TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {})]
 
                             let text: String
                             switch error {
-                                case let .limitExceeded(info):
-                                    text = "\(strongSelf.presentationData.strings.Login_CodeFloodError) [code=\(info.0) description=\(info.1)]"
+                                case .limitExceeded:
+                                    text = strongSelf.presentationData.strings.Login_CodeFloodError
                                 case .invalidPhoneNumber:
                                     text = strongSelf.presentationData.strings.Login_InvalidPhoneError
                                 case .phoneLimitExceeded:
@@ -749,7 +809,9 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                                     text = strongSelf.presentationData.strings.Login_NetworkError
                             }
                             
-                            controller.present(textAlertController(sharedContext: strongSelf.sharedContext, title: nil, text: text, actions: actions), in: .window(.root))
+                            // SAM-72: точный код сервера — в текст алерта и в буфер обмена.
+                            actions.append(strongSelf.sam72CopyErrorAction(rawLog: rawLog))
+                            controller.present(textAlertController(sharedContext: strongSelf.sharedContext, title: nil, text: "\(text)\n\(rawLog)", actions: actions), in: .window(.root))
                         }
                     }))
                 }
