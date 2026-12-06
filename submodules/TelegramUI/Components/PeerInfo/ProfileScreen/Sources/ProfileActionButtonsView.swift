@@ -23,6 +23,11 @@ final class ProfileActionButtonsView: UIView {
         var iconImageName: String?
         var animatedIcon: ComponentView<Empty>?
         let label: ProfileTintText
+        /// SAM-54: the M3 hero FAB backing for the primary button (solid
+        /// primary-container, shape 16) when the caller opts in. The other
+        /// buttons stay glass circles; tap/long-press behavior is unchanged.
+        let heroBackground: UIView
+        var heroApplied: Bool = false
         var kind: ProfileButtonKind?
         var iconColor: UIColor?
         /// The glass's tint: the one asked for, and the one shown, which differs while `glassFade` steps toward it.
@@ -37,6 +42,9 @@ final class ProfileActionButtonsView: UIView {
             self.iconView = ProfileTintImageView()
             self.iconView.centersImage = true
             self.label = ProfileTintText()
+            self.heroBackground = UIView()
+            self.heroBackground.isHidden = true
+            self.container.contentView.addSubview(self.heroBackground)
             self.container.contentView.addSubview(self.glass)
             self.glass.contentView.addSubview(self.iconView)
             self.source.addSubview(self.container)
@@ -90,7 +98,9 @@ final class ProfileActionButtonsView: UIView {
     }
 
     /// `frames` are the circles in this view's coordinates; `tint(frame)` the glass tint for one, nil for untinted.
-    func update(kinds: [ProfileButtonKind], frames: [CGRect], columnWidth: CGFloat, labelCenterY: CGFloat, ink: UIColor, tint: (CGRect) -> UIColor?, isDark: Bool, strings: PresentationStrings, size: CGSize, transition: ComponentTransition) {
+    /// `m3Hero`: the M3 hero FAB treatment for the primary (first) button —
+    /// solid container + content ink instead of glass. Nil = all glass.
+    func update(kinds: [ProfileButtonKind], frames: [CGRect], columnWidth: CGFloat, labelCenterY: CGFloat, ink: UIColor, tint: (CGRect) -> UIColor?, isDark: Bool, strings: PresentationStrings, size: CGSize, transition: ComponentTransition, m3Hero: (container: UIColor, content: UIColor)? = nil) {
         while self.buttons.count > kinds.count {
             let button = self.buttons.removeLast()
             button.source.removeFromSuperview()
@@ -133,11 +143,31 @@ final class ProfileActionButtonsView: UIView {
             transition.setFrame(view: button.glass, frame: CGRect(origin: CGPoint(), size: frame.size))
             self.updateGlass(button: button, size: frame.size, tint: tintColor, isDark: isDark, transition: transition)
 
-            if button.kind != kind || button.iconColor != ink {
+            // SAM-54: the primary action is the M3 hero FAB (solid
+            // primary-container, large shape) with its menu on long press;
+            // the rest stay glass circles.
+            let hero = (index == 0) ? m3Hero : nil
+            let iconInk = hero?.content ?? ink
+            if let hero {
+                button.heroBackground.isHidden = false
+                button.heroBackground.backgroundColor = hero.container
+                // M3 FAB medium with the large shape, centered in the circle.
+                let heroSide: CGFloat = min(48.0, frame.width, frame.height)
+                transition.setFrame(view: button.heroBackground, frame: CGRect(x: floor((frame.width - heroSide) / 2.0), y: floor((frame.height - heroSide) / 2.0), width: heroSide, height: heroSide))
+                button.heroBackground.layer.cornerRadius = min(16.0, heroSide / 2.0)
+                button.heroBackground.layer.masksToBounds = true
+                button.glass.isHidden = true
+            } else {
+                button.heroBackground.isHidden = true
+                button.glass.isHidden = false
+            }
+
+            if button.kind != kind || button.iconColor != iconInk || button.heroApplied != (hero != nil) {
                 let plays = profileButtonIconPlays(from: button.kind, to: kind)
                 button.kind = kind
-                button.iconColor = ink
-                self.updateIcon(button: button, kind: kind, color: ink, plays: plays, transition: transition)
+                button.iconColor = iconInk
+                button.heroApplied = hero != nil
+                self.updateIcon(button: button, kind: kind, color: iconInk, plays: plays, transition: transition)
             }
             let iconFrame = CGRect(origin: CGPoint(x: floor((frame.width - ProfileActionButtonsView.iconBoxSize.width) / 2.0), y: floor((frame.height - ProfileActionButtonsView.iconBoxSize.height) / 2.0)), size: ProfileActionButtonsView.iconBoxSize)
             button.iconView.frame = iconFrame
@@ -149,9 +179,9 @@ final class ProfileActionButtonsView: UIView {
             // buttons show (the header's colour leaving under the collapse, the photo opening).
             let labelText = NSAttributedString(string: ProfileActionButtonsView.title(kind: kind, strings: strings).lowercased(), attributes: [
                 .font: Font.regular(11.0),
-                .foregroundColor: ink
+                .foregroundColor: iconInk
             ])
-            button.label.update(text: labelText, color: ink, transition: transition, maxWidth: columnWidth, alignment: .center)
+            button.label.update(text: labelText, color: iconInk, transition: transition, maxWidth: columnWidth, alignment: .center)
             let labelSize = ProfileTintText.labelSize(labelText, width: columnWidth)
             transition.setFrame(view: button.label, frame: CGRect(x: frame.midX - labelSize.width / 2.0, y: labelCenterY - labelSize.height / 2.0, width: labelSize.width, height: labelSize.height).offsetBy(dx: -columnFrame.minX, dy: -columnFrame.minY))
 

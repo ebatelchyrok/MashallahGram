@@ -61,10 +61,77 @@ private func m3OverlayMotion() -> M3MotionStyle {
     let accelerate = MashallahM3.M3Easing.emphasizedAccelerate
     return M3MotionStyle(
         presentDuration: 0.5,
-        presentCurve: .customSpring(mass: 1.0, stiffness: CGFloat(MashallahM3.M3Spring.default.stiffness), damping: CGFloat(MashallahM3.M3Spring.default.absoluteDamping()), initialVelocity: 0.0),
+        // Expressive enter: the `default` spring's stiffness with spatial
+        // damping 0.9 (slight overshoot); a ratio of 1.0 would settle
+        // monotonically with no expressive effect.
+        presentCurve: .customSpring(mass: 1.0, stiffness: CGFloat(MashallahM3.M3Spring.default.stiffness), damping: CGFloat(0.9 * MashallahM3.M3Spring.default.absoluteDamping()), initialVelocity: 0.0),
         dismissDuration: 0.3,
         dismissCurve: .custom(Float(accelerate.0), Float(accelerate.1), Float(accelerate.2), Float(accelerate.3))
     )
+}
+
+/// M3 Expressive motion for in-component transitions (tab selection pulse,
+/// slider knob, gallery chrome): medium3 duration on the emphasized curve.
+/// Stock call sites keep their own transitions untouched.
+public func m3ComponentTransition() -> ContainedViewLayoutTransition {
+    let emphasized = MashallahM3.M3Easing.emphasized
+    return .animated(duration: MashallahM3.M3MotionDuration.medium3, curve: .custom(Float(emphasized.0), Float(emphasized.1), Float(emphasized.2), Float(emphasized.3)))
+}
+
+/// M3 Expressive type roles bound to the components SAM-54 reworks.
+/// Fixed-size UI (empty states, labels) adopts the role size when M3 is on;
+/// user-scaled surfaces keep their scale steps (see `baseDisplaySize`).
+public enum M3TypeRole {
+    case displaySmall
+    case headlineSmall
+    case titleLarge
+    case titleMedium
+    case titleSmall
+    case labelLarge
+    case labelMedium
+    case labelSmall
+    case bodyLarge
+    case bodyMedium
+    case bodySmall
+}
+
+public func m3TypePointSize(_ role: M3TypeRole) -> CGFloat {
+    switch role {
+    case .displaySmall:
+        return CGFloat(MashallahM3.M3Type.displaySmall)
+    case .headlineSmall:
+        return CGFloat(MashallahM3.M3Type.headlineSmall)
+    case .titleLarge:
+        return CGFloat(MashallahM3.M3Type.titleLarge)
+    case .titleMedium:
+        return CGFloat(MashallahM3.M3Type.titleMedium)
+    case .titleSmall:
+        return CGFloat(MashallahM3.M3Type.titleSmall)
+    case .labelLarge:
+        return CGFloat(MashallahM3.M3Type.labelLarge)
+    case .labelMedium:
+        return CGFloat(MashallahM3.M3Type.labelMedium)
+    case .labelSmall:
+        return CGFloat(MashallahM3.M3Type.labelSmall)
+    case .bodyLarge:
+        return CGFloat(MashallahM3.M3Type.bodyLarge)
+    case .bodyMedium:
+        return CGFloat(MashallahM3.M3Type.bodyMedium)
+    case .bodySmall:
+        return CGFloat(MashallahM3.M3Type.bodySmall)
+    }
+}
+
+/// M3 FAB/hero container for a theme: the primary-container tone. Outgoing
+/// fills carry it at index 0 — except on neutral themes, whose fills are the
+/// user's gray bubbles; there the accent-derived check fill stands in.
+public func m3FabContainerColor(theme: PresentationTheme) -> UIColor {
+    switch theme.referenceTheme {
+    case .neutral, .neutralNight:
+        return theme.list.itemCheckColors.fillColor
+    default:
+        return theme.chat.message.outgoing.bubble.withWallpaper.fill.first ?? theme.list.itemCheckColors.fillColor
+    }
 }
 
 public extension NavigationBarStrings {

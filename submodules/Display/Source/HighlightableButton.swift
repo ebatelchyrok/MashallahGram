@@ -19,6 +19,10 @@ open class HighlightableButton: HighlightTrackingButton {
         }
     }
     private var pressOverlayView: UIView?
+    /// Guards the fade-out completion against a re-press that reuses the
+    /// overlay; corner radius before the M3 press morph (nil = pill already).
+    private var pressOverlayToken = 0
+    private var pressRestingCornerRadius: CGFloat?
 
     override public func layoutSubviews() {
         super.layoutSubviews()
@@ -49,6 +53,8 @@ open class HighlightableButton: HighlightTrackingButton {
     }
     
     private func setPressOverlayVisible(_ visible: Bool, color: UIColor) {
+        // This path only runs with an M3 overlay color (stock uses alpha).
+        self.pressOverlayToken += 1
         if visible {
             let overlay: UIView
             if let current = self.pressOverlayView {
@@ -64,9 +70,28 @@ open class HighlightableButton: HighlightTrackingButton {
             overlay.backgroundColor = color
             overlay.frame = self.bounds
             overlay.alpha = 1.0
+            // M3 shape morphing: ease an explicitly shaped container toward
+            // the pill while pressed (0.2 s = M3 short4, with the state fade).
+            let pill = floor(self.bounds.height / 2.0)
+            if self.layer.cornerRadius > 0.0 && self.layer.cornerRadius < pill {
+                self.pressRestingCornerRadius = self.layer.cornerRadius
+                UIView.animate(withDuration: 0.2, animations: {
+                    self.layer.cornerRadius = pill
+                })
+            }
         } else if let overlay = self.pressOverlayView {
+            let token = self.pressOverlayToken
+            if let resting = self.pressRestingCornerRadius {
+                self.pressRestingCornerRadius = nil
+                UIView.animate(withDuration: 0.2, animations: {
+                    self.layer.cornerRadius = resting
+                })
+            }
             overlay.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, completion: { [weak self, weak overlay] _ in
-                if self?.pressOverlayView === overlay {
+                guard let self, self.pressOverlayToken == token else {
+                    return
+                }
+                if self.pressOverlayView === overlay {
                     overlay?.removeFromSuperview()
                     self?.pressOverlayView = nil
                 }
@@ -101,6 +126,10 @@ open class HighlightTrackingButtonNode: ASButtonNode {
         }
     }
     private let pressOverlayNode = ASDisplayNode()
+    /// Guards the fade-out completion against a re-press that reuses the
+    /// overlay; corner radius before the M3 press morph (nil = pill already).
+    private var m3PressToken = 0
+    private var m3PressRestingCornerRadius: CGFloat?
     
     private let pointerStyle: PointerStyle?
     public var pointerInteraction: PointerInteraction?
@@ -113,21 +142,40 @@ open class HighlightTrackingButtonNode: ASButtonNode {
     }
     
     /// Applies `m3PressOverlayColor` for `highlighted` (no-op when nil).
+    /// M3 mode also morphs an explicitly shaped container toward the pill.
     public func setM3PressOverlayVisible(_ highlighted: Bool) {
         guard let color = self.m3PressOverlayColor else {
             return
         }
+        self.m3PressToken += 1
+        // 0.2 s = M3 short4, with the state-layer fade.
+        let morph = ContainedViewLayoutTransition.animated(duration: 0.2, curve: .easeInOut)
         if highlighted {
             if self.pressOverlayNode.supernode == nil {
                 self.insertSubnode(self.pressOverlayNode, at: 0)
             }
             self.pressOverlayNode.backgroundColor = color
-            self.pressOverlayNode.cornerRadius = self.cornerRadius
             self.pressOverlayNode.frame = self.bounds
             self.pressOverlayNode.alpha = 1.0
+            let pill = floor(self.bounds.height / 2.0)
+            if self.cornerRadius > 0.0 && self.cornerRadius < pill {
+                self.m3PressRestingCornerRadius = self.cornerRadius
+                morph.updateCornerRadius(node: self, cornerRadius: pill)
+                self.pressOverlayNode.cornerRadius = pill
+            } else {
+                self.pressOverlayNode.cornerRadius = self.cornerRadius
+            }
         } else if self.pressOverlayNode.supernode != nil {
+            let token = self.m3PressToken
+            if let resting = self.m3PressRestingCornerRadius {
+                self.m3PressRestingCornerRadius = nil
+                morph.updateCornerRadius(node: self, cornerRadius: resting)
+            }
             self.pressOverlayNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, completion: { [weak self] _ in
-                self?.pressOverlayNode.removeFromSupernode()
+                guard let self, self.m3PressToken == token else {
+                    return
+                }
+                self.pressOverlayNode.removeFromSupernode()
             })
         }
     }

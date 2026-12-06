@@ -3512,13 +3512,12 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
             self.m3FabButton = button
             self.view.addSubview(button)
         }
-        // M3RecolorInputs maps bubbleArgb[0] to scheme.primaryContainer, so the
-        // first outgoing fill IS the primary-container tone and the outgoing
-        // ink is its on-container text (tone pair, >= 3:1 per
-        // MashallahM3Tests.testSchemeContrastPairs). Fallback is the accent
-        // fill (scheme.primary), likewise distinct from the list surface.
-        let fills = theme.chat.message.outgoing.bubble.withWallpaper.fill
-        let container = fills.first ?? theme.list.itemCheckColors.fillColor
+        // The FAB container is the M3 primary-container tone: outgoing fills
+        // carry it at index 0 — except on neutral themes, whose fills are
+        // the user's gray bubbles (there the accent-derived check fill
+        // stands in). The outgoing ink is its on-container text (tone pair,
+        // >= 3:1 per MashallahM3Tests.testSchemeContrastPairs).
+        let container = m3FabContainerColor(theme: theme)
         let content = theme.chat.message.outgoing.primaryTextColor
         button.backgroundColor = container
         button.layer.cornerRadius = CGFloat(MashallahM3.M3Fab.containerShape)

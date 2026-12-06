@@ -72,7 +72,7 @@ public func makePresentationTheme(settings: TelegramThemeSettings, title: String
     return customizePresentationTheme(defaultTheme, editing: true, title: title, accentColor: UIColor(argb: settings.accentColor), outgoingAccentColor: settings.outgoingAccentColor.flatMap { UIColor(argb: $0) }, backgroundColors: [], bubbleColors: settings.messageColors, animateBubbleColors: settings.animateMessageColors, wallpaper: settings.wallpaper)
 }
 
-public func makePresentationTheme(cloudTheme: TelegramTheme, dark: Bool = false) -> PresentationTheme? {
+public func makePresentationTheme(cloudTheme: TelegramTheme, dark: Bool = false, m3: MashallahM3.M3Override? = nil) -> PresentationTheme? {
     let settings: TelegramThemeSettings?
     if let exactSettings = cloudTheme.settings?.first(where: { dark ? ($0.baseTheme == .night || $0.baseTheme == .tinted) : ($0.baseTheme == .classic || $0.baseTheme == .day) }) {
         settings = exactSettings
@@ -85,10 +85,14 @@ public func makePresentationTheme(cloudTheme: TelegramTheme, dark: Bool = false)
         return nil
     }
     let defaultTheme = makeDefaultPresentationTheme(reference: PresentationBuiltinThemeReference(baseTheme: settings.baseTheme), extendingThemeReference: .cloud(PresentationCloudTheme(theme: cloudTheme, resolvedWallpaper: nil, creatorAccountId: nil)), serviceBackgroundColor: nil, preview: false)
-    return customizePresentationTheme(defaultTheme, editing: true, accentColor: UIColor(argb: settings.accentColor), outgoingAccentColor: settings.outgoingAccentColor.flatMap { UIColor(argb: $0) }, backgroundColors: [], bubbleColors: settings.messageColors, animateBubbleColors: settings.animateMessageColors, wallpaper: settings.wallpaper)
+    let theme = customizePresentationTheme(defaultTheme, editing: true, accentColor: UIColor(argb: settings.accentColor), outgoingAccentColor: settings.outgoingAccentColor.flatMap { UIColor(argb: $0) }, backgroundColors: [], bubbleColors: settings.messageColors, animateBubbleColors: settings.animateMessageColors, wallpaper: settings.wallpaper)
+    if let m3 {
+        return applyMashallahM3(to: theme, override: m3)
+    }
+    return theme
 }
 
-public func makePresentationTheme(chatTheme: ChatTheme, dark: Bool = false) -> PresentationTheme? {
+public func makePresentationTheme(chatTheme: ChatTheme, dark: Bool = false, m3: MashallahM3.M3Override? = nil) -> PresentationTheme? {
     guard case let .gift(_, themeSettings) = chatTheme else {
         return nil
     }
@@ -107,6 +111,9 @@ public func makePresentationTheme(chatTheme: ChatTheme, dark: Bool = false) -> P
     let theme = customizePresentationTheme(defaultTheme, editing: false, accentColor: UIColor(rgb: settings.accentColor), outgoingAccentColor: settings.outgoingAccentColor.flatMap { UIColor(rgb: $0) }, backgroundColors: [], bubbleColors: settings.messageColors, animateBubbleColors: settings.animateMessageColors, wallpaper: settings.wallpaper)
     if case let .gift(starGiftValue, _) = chatTheme {
         theme.starGift = starGiftValue
+    }
+    if let m3 {
+        return applyMashallahM3(to: theme, override: m3)
     }
     return theme
 }
@@ -189,8 +196,9 @@ public func m3OverrideFromExperimentalSettings(_ settings: ExperimentalUISetting
     return MashallahM3.M3Override(
         enabled: true,
         seedArgb: settings.m3SeedArgb ?? MashallahM3.M3Override.defaultSeed,
-        // SAM-54: Expressive is mandatory, not an option — on unless pinned off.
-        expressive: settings.m3Expressive ?? true
+        // SAM-54: Expressive is mandatory, not an option — a stored `false`
+        // from an old blob must not pill it off, so it is not read here.
+        expressive: true
     )
 }
 
@@ -296,7 +304,10 @@ private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: Masha
             iconColor: onSurfaceVariant,
             textColor: onSurfaceVariant.withAlphaComponent(dark ? 1.0 : 0.8),
             badgeBackgroundColor: UIColor(argb: scheme.error),
-            badgeTextColor: UIColor(argb: scheme.onError)
+            badgeTextColor: UIColor(argb: scheme.onError),
+            // M3 navigation bar: the active tab sits on a secondaryContainer
+            // pill (spec); unselected icon/label above are onSurfaceVariant.
+            selectionIndicatorColor: UIColor(argb: scheme.secondaryContainer)
         ),
         navigationBar: theme.rootController.navigationBar.withUpdated(
             separatorColor: separator,

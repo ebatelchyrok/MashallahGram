@@ -4,6 +4,7 @@ import SwiftSignalKit
 
 import TelegramCore
 import TelegramUIPreferences
+import MashallahM3
 import Emoji
 
 /// How a chat looks: its theme, its wallpaper and its bubbles' corners (whose `bubbleMode` a chat forced into the
@@ -41,8 +42,12 @@ public struct ChatLookInputs {
     public var forcesBubbleFreeMode: Bool
     public var forcedTheme: PresentationTheme?
     public var forcedWallpaper: TelegramWallpaper?
+    /// SAM-54: the M3 override the app runs with (nil = M3 off). Fresh
+    /// stock themes built below are recoloured with it, so the seed repaints
+    /// the live chat too — not just the base look it starts from.
+    public var m3: M3Override?
 
-    public init(base: ChatLook, autoNightModeTriggered: Bool, themeSettings: PresentationThemeSettings, chatThemes: [TelegramTheme], chatTheme: ChatTheme?, chatWallpaper: TelegramWallpaper?, chatThemePreview: ChatTheme?, darkAppearancePreview: Bool?, isAccountPeer: Bool, forcesBubbleFreeMode: Bool, forcedTheme: PresentationTheme?, forcedWallpaper: TelegramWallpaper?) {
+    public init(base: ChatLook, autoNightModeTriggered: Bool, themeSettings: PresentationThemeSettings, chatThemes: [TelegramTheme], chatTheme: ChatTheme?, chatWallpaper: TelegramWallpaper?, chatThemePreview: ChatTheme?, darkAppearancePreview: Bool?, isAccountPeer: Bool, forcesBubbleFreeMode: Bool, forcedTheme: PresentationTheme?, forcedWallpaper: TelegramWallpaper?, m3: M3Override? = nil) {
         self.base = base
         self.autoNightModeTriggered = autoNightModeTriggered
         self.themeSettings = themeSettings
@@ -55,6 +60,7 @@ public struct ChatLookInputs {
         self.forcesBubbleFreeMode = forcesBubbleFreeMode
         self.forcedTheme = forcedTheme
         self.forcedWallpaper = forcedWallpaper
+        self.m3 = m3
     }
 }
 
@@ -75,7 +81,7 @@ public struct ChatLookResolution {
 /// A chat forced into the bubble-free mode builds the mode's theme once per settings and appearance, so an update that
 /// changes neither keeps the same theme object (a new one re-themes the whole chat). One per chat (or per profile).
 public final class ChatLookCache {
-    fileprivate let forcedBubbleFreeModeTheme = Atomic<(settings: PresentationThemeSettings, autoNightModeTriggered: Bool, theme: PresentationTheme)?>(value: nil)
+    fileprivate let forcedBubbleFreeModeTheme = Atomic<(settings: PresentationThemeSettings, autoNightModeTriggered: Bool, m3Seed: UInt32?, m3Expressive: Bool, theme: PresentationTheme)?>(value: nil)
 
     public init() {
     }
@@ -134,12 +140,16 @@ public func resolveChatLook(_ inputs: ChatLookInputs, resources: ChatLookThemeRe
         // As with Bubble Mode off: the mode's own theme choice, the same auto-night trigger.
         themeSettings.chatBubbleSettings.bubbleMode = false
         let autoNightModeTriggered = inputs.autoNightModeTriggered
+        // SAM-54: the cache key carries the M3 seed, so toggling M3 or the
+        // seed rebuilds the mode's theme instead of serving the stock one.
+        let m3Seed = inputs.m3?.seedArgb
+        let m3Expressive = inputs.m3?.expressive ?? true
         let theme: PresentationTheme
-        if let cached = cache.forcedBubbleFreeModeTheme.with({ $0 }), cached.settings == themeSettings, cached.autoNightModeTriggered == autoNightModeTriggered {
+        if let cached = cache.forcedBubbleFreeModeTheme.with({ $0 }), cached.settings == themeSettings, cached.autoNightModeTriggered == autoNightModeTriggered, cached.m3Seed == m3Seed, cached.m3Expressive == m3Expressive {
             theme = cached.theme
         } else {
-            theme = makeBubblelessPresentationTheme(mediaBox: mediaBox, themeSettings: themeSettings, autoNightModeTriggered: autoNightModeTriggered)
-            let _ = cache.forcedBubbleFreeModeTheme.swap((settings: themeSettings, autoNightModeTriggered: autoNightModeTriggered, theme: theme))
+            theme = makeBubblelessPresentationTheme(mediaBox: mediaBox, themeSettings: themeSettings, autoNightModeTriggered: autoNightModeTriggered, m3: inputs.m3)
+            let _ = cache.forcedBubbleFreeModeTheme.swap((settings: themeSettings, autoNightModeTriggered: autoNightModeTriggered, m3Seed: m3Seed, m3Expressive: m3Expressive, theme: theme))
         }
         look = bubbleFreeModeLook(look, theme: theme)
     }
@@ -167,7 +177,7 @@ public func resolveChatLook(_ inputs: ChatLookInputs, resources: ChatLookThemeRe
                     if let darkAppearancePreview = darkAppearancePreview {
                         useDarkAppearance = darkAppearancePreview
                     }
-                    if let theme = makePresentationTheme(cloudTheme: theme, dark: useDarkAppearance) {
+                    if let theme = makePresentationTheme(cloudTheme: theme, dark: useDarkAppearance, m3: inputs.m3) {
                         theme.forceSync = true
                         look.theme = theme
                         look.wallpaper = theme.chat.defaultWallpaper
@@ -181,7 +191,7 @@ public func resolveChatLook(_ inputs: ChatLookInputs, resources: ChatLookThemeRe
                 if let darkAppearancePreview = darkAppearancePreview {
                     useDarkAppearance = darkAppearancePreview
                 }
-                if let theme = makePresentationTheme(chatTheme: chatTheme, dark: useDarkAppearance) {
+                if let theme = makePresentationTheme(chatTheme: chatTheme, dark: useDarkAppearance, m3: inputs.m3) {
                     theme.forceSync = true
                     look.theme = theme
                     look.wallpaper = theme.chat.defaultWallpaper
@@ -195,7 +205,7 @@ public func resolveChatLook(_ inputs: ChatLookInputs, resources: ChatLookThemeRe
             // Without bubbles the preview is the bubble-free theme of the other appearance, already
             // recoloured; its page is set below.
             useDarkAppearance = darkAppearancePreview
-            let previewTheme = makeBubblelessPresentationTheme(mediaBox: mediaBox, themeSettings: themeSettings, autoNightModeTriggered: darkAppearancePreview)
+            let previewTheme = makeBubblelessPresentationTheme(mediaBox: mediaBox, themeSettings: themeSettings, autoNightModeTriggered: darkAppearancePreview, m3: inputs.m3)
             previewTheme.forceSync = true
             Queue.mainQueue().after(1.0, {
                 previewTheme.forceSync = false
@@ -223,7 +233,7 @@ public func resolveChatLook(_ inputs: ChatLookInputs, resources: ChatLookThemeRe
                 if let themeSpecificWallpaper = themeSpecificWallpaper {
                     lightWallpaper = themeSpecificWallpaper
                 } else {
-                    let theme = makePresentationTheme(mediaBox: mediaBox, themeReference: themeSettings.theme, accentColor: currentColors?.color, bubbleColors: currentColors?.customBubbleColors ?? [], wallpaper: currentColors?.wallpaper, baseColor: currentColors?.baseColor, preview: true) ?? defaultPresentationTheme
+                    let theme = makePresentationTheme(mediaBox: mediaBox, themeReference: themeSettings.theme, accentColor: currentColors?.color, bubbleColors: currentColors?.customBubbleColors ?? [], wallpaper: currentColors?.wallpaper, baseColor: currentColors?.baseColor, preview: true, m3: inputs.m3) ?? defaultPresentationTheme
                     lightWallpaper = theme.chat.defaultWallpaper
                 }
 
@@ -232,7 +242,7 @@ public func resolveChatLook(_ inputs: ChatLookInputs, resources: ChatLookThemeRe
                     preferredBaseTheme = baseTheme
                 }
 
-                lightTheme = makePresentationTheme(mediaBox: mediaBox, themeReference: themeSettings.theme, baseTheme: preferredBaseTheme, accentColor: currentColors?.color, bubbleColors: currentColors?.customBubbleColors ?? [], wallpaper: currentColors?.wallpaper, baseColor: currentColors?.baseColor, serviceBackgroundColor: defaultServiceBackgroundColor) ?? defaultPresentationTheme
+                lightTheme = makePresentationTheme(mediaBox: mediaBox, themeReference: themeSettings.theme, baseTheme: preferredBaseTheme, accentColor: currentColors?.color, bubbleColors: currentColors?.customBubbleColors ?? [], wallpaper: currentColors?.wallpaper, baseColor: currentColors?.baseColor, serviceBackgroundColor: defaultServiceBackgroundColor, m3: inputs.m3) ?? defaultPresentationTheme
             } else {
                 lightTheme = look.theme
                 lightWallpaper = look.wallpaper
@@ -248,7 +258,7 @@ public func resolveChatLook(_ inputs: ChatLookInputs, resources: ChatLookThemeRe
                     preferredBaseTheme = .night
                 }
 
-                darkTheme = makePresentationTheme(mediaBox: mediaBox, themeReference: automaticTheme, baseTheme: preferredBaseTheme, accentColor: effectiveColors?.color, bubbleColors: effectiveColors?.customBubbleColors ?? [], wallpaper: effectiveColors?.wallpaper, baseColor: effectiveColors?.baseColor, serviceBackgroundColor: defaultServiceBackgroundColor) ?? defaultPresentationTheme
+                darkTheme = makePresentationTheme(mediaBox: mediaBox, themeReference: automaticTheme, baseTheme: preferredBaseTheme, accentColor: effectiveColors?.color, bubbleColors: effectiveColors?.customBubbleColors ?? [], wallpaper: effectiveColors?.wallpaper, baseColor: effectiveColors?.baseColor, serviceBackgroundColor: defaultServiceBackgroundColor, m3: inputs.m3) ?? defaultPresentationTheme
 
                 if let themeSpecificWallpaper = themeSpecificWallpaper {
                     darkWallpaper = themeSpecificWallpaper

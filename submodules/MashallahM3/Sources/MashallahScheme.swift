@@ -137,7 +137,7 @@ public struct M3Scheme {
 
 /// What the fork overrides when M3 is on. Built from experimental settings
 /// at the presentation-data entry point; nil = M3 off (current behavior).
-public struct M3Override {
+public struct M3Override: Equatable {
     public var enabled: Bool
     public var seedArgb: UInt32
     public var expressive: Bool

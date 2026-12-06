@@ -65,7 +65,13 @@ public extension SegmentedControlTheme {
             // distinct container tone. Text contrast holds by tone
             // construction (on-surface 10 on 90+ light / 90 on <=30 dark).
             let fills = theme.chat.message.outgoing.bubble.withWallpaper.fill
-            let selectedFill = fills.count > 1 ? fills[1] : (fills.first ?? theme.list.itemCheckColors.fillColor)
+            var selectedFill = fills.count > 1 ? fills[1] : (fills.first ?? theme.list.itemCheckColors.fillColor)
+            // The selection must read as a container tone against the track:
+            // on neutral palettes the fills may coincide with it, so fall
+            // back to the accent-derived check fill (never the track color).
+            if selectedFill.isEqual(theme.rootController.navigationSearchBar.inputFillColor) {
+                selectedFill = theme.list.itemCheckColors.fillColor
+            }
             self.init(
                 backgroundColor: theme.rootController.navigationSearchBar.inputFillColor,
                 foregroundColor: selectedFill,

@@ -50,7 +50,15 @@ private final class SliderContextItemNode: ASDisplayNode, ContextMenuCustomNode,
     var suppressAnimation = false
     var value: CGFloat = 1.0 {
         didSet {
-            self.updateValue(transition: self.suppressAnimation ? .immediate :.animated(duration: 0.2, curve: .spring))
+            // M3: the knob rides the expressive emphasized motion;
+            // stock keeps its spring.
+            if self.suppressAnimation {
+                self.updateValue(transition: .immediate)
+            } else if self.presentationData.theme.m3Active {
+                self.updateValue(transition: m3ComponentTransition())
+            } else {
+                self.updateValue(transition: .animated(duration: 0.2, curve: .spring))
+            }
         }
     }
     

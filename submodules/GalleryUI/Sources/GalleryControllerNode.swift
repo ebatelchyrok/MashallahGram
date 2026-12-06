@@ -3,6 +3,7 @@ import UIKit
 import AsyncDisplayKit
 import Display
 import SwipeToDismissGesture
+import TelegramPresentationData
 import AccountContext
 import UndoUI
 import EdgeEffect
@@ -467,7 +468,15 @@ open class GalleryControllerNode: ASDisplayNode, ASScrollViewDelegate, ASGesture
             self.updateThumbnailContainerNodeAlpha(animated ? .animated(duration: 0.3, curve: .easeInOut) : .immediate)
             
             if let (navigationBarHeight, layout) = self.containerLayout {
-                self.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, transition: .animated(duration: 0.4, curve: .spring))
+                // M3 expressive app bar: the chrome show/hide rides the
+                // emphasized motion when M3 is on; stock keeps its spring.
+                let chromeTransition: ContainedViewLayoutTransition
+                if self.context.sharedContext.currentPresentationData.with({ $0 }).theme.m3Active {
+                    chromeTransition = m3ComponentTransition()
+                } else {
+                    chromeTransition = .animated(duration: 0.4, curve: .spring)
+                }
+                self.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, transition: chromeTransition)
             }
         } else {
             let alpha: CGFloat = self.areControlsHidden ? 0.0 : 1.0

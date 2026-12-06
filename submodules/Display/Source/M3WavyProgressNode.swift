@@ -17,8 +17,7 @@ public final class M3WavyProgressNode: ASDisplayNode {
 
     private let trackLayer = CAShapeLayer()
     private let waveLayer = CAShapeLayer()
-    private var displayLink: CADisplayLink?
-    private var linkTarget: M3WavyLinkTarget?
+    private var isTicking = false
     private var phase: CGFloat = 0.0
 
     /// Line color. Defaults to the tint color of the hosting view.
@@ -53,7 +52,7 @@ public final class M3WavyProgressNode: ASDisplayNode {
     }
 
     deinit {
-        self.displayLink?.invalidate()
+        M3WavyTicker.shared.remove(self)
     }
 
     public override func didLoad() {
@@ -111,24 +110,28 @@ public final class M3WavyProgressNode: ASDisplayNode {
     }
 
     public func startAnimating() {
-        guard self.displayLink == nil, !self.isHidden else {
+        guard !self.isTicking, !self.isHidden else {
             return
         }
-        let target = M3WavyLinkTarget(node: self)
-        let link = CADisplayLink(target: target, selector: #selector(M3WavyLinkTarget.tick))
-        link.add(to: .main, forMode: .common)
-        self.linkTarget = target
-        self.displayLink = link
+        self.isTicking = true
+        M3WavyTicker.shared.add(self)
     }
 
     public func stopAnimating() {
-        self.displayLink?.invalidate()
-        self.displayLink = nil
-        self.linkTarget = nil
+        guard self.isTicking else {
+            return
+        }
+        self.isTicking = false
+        M3WavyTicker.shared.remove(self)
     }
 
-    fileprivate func tick() {
-        self.phase += M3WavyProgressNode.phaseStep
+    fileprivate func advancePhase(dt: CGFloat) {
+        // Refresh-rate independent: the step is defined per 60 Hz frame.
+        self.phase += M3WavyProgressNode.phaseStep * dt * 60.0
+        // Keep the phase bounded: `sin` loses precision after hours of drift.
+        if self.phase > 2.0 * CGFloat.pi {
+            self.phase.formTruncatingRemainder(dividingBy: 2.0 * CGFloat.pi)
+        }
         self.updatePath()
     }
 
@@ -149,17 +152,42 @@ public final class M3WavyProgressNode: ASDisplayNode {
     }
 }
 
-/// CADisplayLink retains its target, so pointing it at the node would pin the
-/// node for the link's lifetime. This proxy breaks the cycle: the link holds
-/// the proxy, the proxy holds the node weakly, and the node drops both on stop.
-private final class M3WavyLinkTarget: NSObject {
-    weak var node: M3WavyProgressNode?
+/// One display link for every visible wavy indicator: two on screen share a
+/// tick instead of each redrawing its path on its own link. The link holds
+/// this ticker (not the nodes), and the nodes are weak: dropping the last
+/// visible node stops the link.
+private final class M3WavyTicker: NSObject {
+    static let shared = M3WavyTicker()
 
-    init(node: M3WavyProgressNode) {
-        self.node = node
+    private var nodes = NSHashTable<M3WavyProgressNode>.weakObjects()
+    private var link: CADisplayLink?
+
+    func add(_ node: M3WavyProgressNode) {
+        self.nodes.add(node)
+        if self.link == nil {
+            let link = CADisplayLink(target: self, selector: #selector(self.tick(_:)))
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
     }
 
-    @objc func tick() {
-        self.node?.tick()
+    func remove(_ node: M3WavyProgressNode) {
+        self.nodes.remove(node)
+        if self.nodes.allObjects.isEmpty {
+            self.link?.invalidate()
+            self.link = nil
+        }
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        let dt: CGFloat
+        if link.duration > 0.0 {
+            dt = CGFloat(link.duration)
+        } else {
+            dt = 1.0 / 60.0
+        }
+        for node in self.nodes.allObjects {
+            node.advancePhase(dt: dt)
+        }
     }
 }

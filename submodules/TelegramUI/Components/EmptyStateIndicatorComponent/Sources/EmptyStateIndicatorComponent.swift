@@ -118,12 +118,20 @@ public final class EmptyStateIndicatorComponent: Component {
                 )
             }
             
+            // SAM-54: M3 empty-state composition binds the type roles
+            // (headline titleLarge, body bodyMedium); stock sizes stay.
+            let m3 = component.theme.m3Active
+            let titleFont = Font.semibold(m3 ? m3TypePointSize(.titleLarge) : 17.0)
+            let bodyFont = Font.regular(m3 ? m3TypePointSize(.bodyMedium) : 15.0)
+            let actionFont = Font.semibold(m3 ? m3TypePointSize(.labelLarge) : 17.0)
+            let additionalFont = Font.regular(m3 ? m3TypePointSize(.labelLarge) : 17.0)
+            let separatorFont = Font.regular(m3 ? m3TypePointSize(.labelMedium) : 15.0)
             var titleSize: CGSize?
             if let title = component.title {
                 titleSize = self.title.update(
                     transition: .immediate,
                     component: AnyComponent(MultilineTextComponent(
-                        text: .plain(NSAttributedString(string: title, font: Font.semibold(17.0), textColor: component.theme.list.itemPrimaryTextColor)),
+                        text: .plain(NSAttributedString(string: title, font: titleFont, textColor: component.theme.list.itemPrimaryTextColor)),
                         horizontalAlignment: .center,
                         maximumNumberOfLines: 0
                     )),
@@ -134,7 +142,7 @@ public final class EmptyStateIndicatorComponent: Component {
             let textSize = self.text.update(
                 transition: .immediate,
                 component: AnyComponent(BalancedTextComponent(
-                    text: .plain(NSAttributedString(string: component.text, font: Font.regular(15.0), textColor: component.theme.list.itemSecondaryTextColor)),
+                    text: .plain(NSAttributedString(string: component.text, font: bodyFont, textColor: component.theme.list.itemSecondaryTextColor)),
                     horizontalAlignment: .center,
                     maximumNumberOfLines: 0
                 )),
@@ -161,7 +169,7 @@ public final class EmptyStateIndicatorComponent: Component {
                             pressedColor: component.theme.list.itemCheckColors.fillColor.withMultipliedAlpha(0.9)
                         ),
                         content: AnyComponentWithIdentity(id: 0, component: AnyComponent(
-                            Text(text: actionTitle, font: Font.semibold(17.0), color: component.theme.list.itemCheckColors.foregroundColor)
+                            Text(text: actionTitle, font: actionFont, color: component.theme.list.itemCheckColors.foregroundColor)
                         )),
                         isEnabled: true,
                         displaysProgress: false,
@@ -197,7 +205,7 @@ public final class EmptyStateIndicatorComponent: Component {
                     component: AnyComponent(Button(
                         content: AnyComponent(Text(
                             text: additionalActionTitle, font:
-                                Font.regular(17.0),
+                                additionalFont,
                             color: component.theme.list.itemAccentColor)
                         ), 
                         action: { [weak self] in
@@ -251,7 +259,7 @@ public final class EmptyStateIndicatorComponent: Component {
                 additionalSeparatorTextSize = additionalSeparatorText.update(
                     transition: .immediate,
                     component: AnyComponent(MultilineTextComponent(
-                        text: .plain(NSAttributedString(string: additionalActionSeparator, font: Font.regular(15.0), textColor: component.theme.list.itemSecondaryTextColor))
+                        text: .plain(NSAttributedString(string: additionalActionSeparator, font: separatorFont, textColor: component.theme.list.itemSecondaryTextColor))
                     )),
                     environment: {},
                     containerSize: CGSize(width:  min(300.0, availableSize.width - 16.0 * 2.0), height: 100.0)

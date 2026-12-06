@@ -66,6 +66,11 @@ final class NavigationButtonComponent: Component {
         /// M3 pressed state layer from the bar theme (nil = stock 0.6 dim).
         private var pressOverlayColor: UIColor?
         private var pressOverlayView: UIView?
+        /// Guards the fade-out completion against a re-press that reuses the
+        /// overlay: only the latest show/hide pair may retire it.
+        private var pressOverlayToken = 0
+        /// Corner radius before the M3 press morph (nil = already a pill).
+        private var pressRestingCornerRadius: CGFloat?
         
         override var accessibilityLabel: String? {
             get {
@@ -144,6 +149,7 @@ final class NavigationButtonComponent: Component {
         }
 
         private func setPressOverlayVisible(_ visible: Bool, color: UIColor) {
+            self.pressOverlayToken += 1
             if visible {
                 let overlay: UIView
                 if let current = self.pressOverlayView {
@@ -159,11 +165,30 @@ final class NavigationButtonComponent: Component {
                 overlay.layer.cornerRadius = self.resolvedOverlayCornerRadius()
                 overlay.frame = self.bounds
                 overlay.alpha = 1.0
+                // M3 shape morphing: ease an explicitly shaped container
+                // toward the pill while pressed (pills stay pills).
+                let pill = floor(self.bounds.height / 2.0)
+                if self.layer.cornerRadius > 0.0 && self.layer.cornerRadius < pill {
+                    self.pressRestingCornerRadius = self.layer.cornerRadius
+                    UIView.animate(withDuration: 0.2, animations: {
+                        self.layer.cornerRadius = pill
+                    })
+                }
             } else if let overlay = self.pressOverlayView {
+                let token = self.pressOverlayToken
+                if let resting = self.pressRestingCornerRadius {
+                    self.pressRestingCornerRadius = nil
+                    UIView.animate(withDuration: 0.2, animations: {
+                        self.layer.cornerRadius = resting
+                    })
+                }
                 overlay.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, completion: { [weak self, weak overlay] _ in
-                    if self?.pressOverlayView === overlay {
+                    guard let self, self.pressOverlayToken == token else {
+                        return
+                    }
+                    if self.pressOverlayView === overlay {
                         overlay?.removeFromSuperview()
-                        self?.pressOverlayView = nil
+                        self.pressOverlayView = nil
                     }
                 })
             }

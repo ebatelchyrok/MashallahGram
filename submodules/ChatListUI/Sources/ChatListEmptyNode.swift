@@ -208,8 +208,10 @@ public final class ChatListEmptyNode: ASDisplayNode {
                 buttonText = strings.ChatList_EmptyTopicsCreate
                 descriptionText = strings.ChatList_EmptyTopicsDescription
         }
-        let string = NSMutableAttributedString(string: text, font: Font.semibold(17.0), textColor: theme.list.itemPrimaryTextColor)
-        let descriptionString = NSAttributedString(string: descriptionText, font: Font.regular(14.0), textColor: theme.list.itemSecondaryTextColor)
+        // SAM-54: M3 roles — headline titleLarge, body bodyMedium.
+        let m3 = theme.m3Active
+        let string = NSMutableAttributedString(string: text, font: Font.semibold(m3 ? m3TypePointSize(.titleLarge) : 17.0), textColor: theme.list.itemPrimaryTextColor)
+        let descriptionString = NSAttributedString(string: descriptionText, font: Font.regular(m3 ? m3TypePointSize(.bodyMedium) : 14.0), textColor: theme.list.itemSecondaryTextColor)
        
         self.textNode.attributedText = string
         self.descriptionNode.attributedText = descriptionString
