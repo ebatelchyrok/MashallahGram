@@ -81,6 +81,8 @@ jobs:
               for pin in re.findall(r"Xcode_([\d.]+)\.app", text):
                   if pin != xcode:
                       errors.append(f"{path}: Xcode pin {pin} != versions.json {xcode}")
+              if re.search(r"runs-on:\s*macos-", text) and "versions.json" not in text:
+                  errors.append(f"{path}: macOS lane must read Xcode from versions.json")
           if errors:
               print("\n".join(errors)); sys.exit(1)
           print(f"pins OK: Xcode {xcode}, no removed runners, no archived actions")
@@ -91,7 +93,8 @@ jobs:
     # таблицы docs/fork/patch-layer.md существует в checkout. Резолв по
     # basename через git ls-files: реестр дрейфует по префиксам (пишет
     # TelegramCore/... вместо submodules/TelegramCore/...), а identity
-    # хук-файла — его имя. Пути с "..." пропущены — в реестре они сокращены.
+    # хук-файла — его имя. Пути с "..." пропущены — в реестре они сокращены;
+    # спэны-символы без расширения (setTyping/.../...) — не файлы, тоже пропуск.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -106,6 +109,13 @@ jobs:
           rows = [l for l in open("docs/fork/patch-layer.md")
                   if l.startswith("|") and "---" not in l][1:]
           assert rows, "patch-layer.md: hook table not found"
+          # Все имена файлов репозитория один раз: резолв хука — по basename,
+          # реестр дрейфует по префиксам (TelegramCore/... вместо submodules/...).
+          names = {}
+          out = subprocess.run(["git", "ls-files"],
+                               capture_output=True, text=True, check=True).stdout.split()
+          for f in out:
+              names.setdefault(f.rsplit("/", 1)[-1], f)
           missing, checked = [], 0
           for row in rows:
               for span in set(re.findall(r"`([^`]+)`", row)):
@@ -113,13 +123,13 @@ jobs:
                   if "/" not in path or "..." in path:
                       continue
                   base = path.rsplit("/", 1)[1]
-                  hits = subprocess.run(["git", "ls-files", f"*{base}"],
-                                        capture_output=True, text=True).stdout.split()
+                  if "." not in base:
+                      continue  # символ кода (setTyping/setEncryptedTyping), не файл
                   checked += 1
-                  if not hits:
+                  if base not in names:
                       missing.append(f"{path} (row: {row.strip()[:80]})")
                   else:
-                      print(f"OK {base} <- {hits[0]}")
+                      print(f"OK {base} <- {names[base]}")
           if missing:
               print("missing hook files:\n" + "\n".join(missing)); sys.exit(1)
           print(f"patch-layer OK: {checked} hook files exist, {len(rows)} rows")
