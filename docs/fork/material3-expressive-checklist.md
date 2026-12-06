@@ -100,7 +100,7 @@
 | Sheets (`ActionSheetController` → GroupNode) | shape extraLarge 28 + контейнер `surfaceContainer` (alpha 0.8 stock сохранена; `opaqueItemBackgroundColor` тоже, он фон sheet-экранов) | [x] |
 | Диалоги (`AlertController` → containerNode) | shape extraLarge 28; цвет делит поле sheets (`surfaceContainer`) — на рунг ниже spec-роли `surfaceContainerHigh`, см. отступление 7 | [x] |
 | Press/ripple: меню/шиты/диалоги (overlay-паттерн) | state-layer pressed 0.10 over container (`M3StateLayer.pressed`); alert-дивидеры → `outlineVariant` | [x] |
-| Press/ripple: ячейки списков, `HighlightableButton`/`HighlightableButtonNode`/`NavigationButtonComponent.View` | state-layer pressed 0.10 (`M3StateLayer.pressed`) вместо alpha 0.4; оверлей синхронизируется в `layoutSubviews`/`layout`, радиус — от формы кнопки; покадровая проверка — симулятор/CI | [x] |
+| Press/ripple: ячейки списков, `HighlightableButton`/`HighlightableButtonNode`/`NavigationButtonComponent.View` | state-layer pressed 0.10 (`M3StateLayer.pressed`) вместо alpha 0.4; оверлей синхронизируется в `layoutSubviews`/`layout` и в morph-блоке пресса/релиза (fade симметричен 0.2 с), радиус — от формы кнопки; покадровая проверка — симулятор/CI | [x] |
 | Motion: overlay-переходы шитов/диалогов | `m3OverlayMotion` (emphasized enter-spring 0.5 / accelerate-exit 0.3) за гейтом `m3Active` в `ActionSheet`/`Alert`; токены верифицированы хост-тестом (`MashallahM3Tests.testMotionTokenMath`) | [x] |
 | Motion в компонентах | `m3ComponentTransition()` (`ComponentsThemes.swift`: medium3 + emphasized): пульс выбора таб-бара (`TabBarNode`), knob слайдера (`SliderContextItem`), chrome медиавьюера (`GalleryControllerNode`), morph-пресс кнопок (0.2 = short4); stock-переходы нетронуты; кадры — CI/сим | [x] |
 | Поиск чат-листа (`SearchBarNode`, pill) | pill читает `inputFill`, фон позади — `navigationBar.blurredBackgroundColor` (`SearchBarNode.swift:790`): backdrop → `surface`, pill → `surfaceContainerHigh`, текст → `onSurface`, плейсхолдер/иконки → `onSurfaceVariant` (spec-роли search bar); сепараторы хрома → `outlineVariant` | [x] |
@@ -158,6 +158,7 @@
    диалоги, оверлей поверх `surfaceContainer`), ячейки списков
    (`itemHighlightedBackgroundColor`/`pinnedItemHighlightedBackgroundColor`
    через Surfaces) и `HighlightableButton`-семейство (`m3PressOverlayColor`,
-   синхронизация оверлея в `layoutSubviews`/`layout`, радиус от формы
+   синхронизация оверлея в `layoutSubviews`/`layout` и в morph-блоке
+   пресса/релиза, fade симметричен 0.2 с, радиус от формы
    кнопки); alert-дивидеры — `outlineVariant`. Текст/иконки поиска —
    `onSurface`/`onSurfaceVariant` по спеке search bar.

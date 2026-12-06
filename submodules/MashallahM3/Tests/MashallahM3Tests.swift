@@ -146,11 +146,13 @@ final class MashallahM3Tests: XCTestCase {
         for spring in [M3Spring.default, .defaultSpatial, .fast, .fastSpatial, .slow, .slowSpatial] {
             XCTAssertEqual(spring.absoluteDamping() / (2.0 * spring.stiffness.squareRoot()), spring.damping, accuracy: 1e-9)
         }
-        // Stiffness tiers: fast > default > slow; spatial twins share stiffness.
+        // Stiffness tiers: fast > default > slow; spatial springs are
+        // intentionally softer than their effects twins (M3 motion spec).
         XCTAssertGreaterThan(M3Spring.fast.stiffness, M3Spring.default.stiffness)
         XCTAssertGreaterThan(M3Spring.default.stiffness, M3Spring.slow.stiffness)
-        XCTAssertEqual(M3Spring.fastSpatial.stiffness, M3Spring.fast.stiffness)
-        XCTAssertEqual(M3Spring.slowSpatial.stiffness, M3Spring.slow.stiffness)
+        XCTAssertLessThan(M3Spring.fastSpatial.stiffness, M3Spring.fast.stiffness)
+        XCTAssertLessThan(M3Spring.slowSpatial.stiffness, M3Spring.slow.stiffness)
+        XCTAssertLessThan(M3Spring.defaultSpatial.stiffness, M3Spring.default.stiffness)
         XCTAssertEqual(M3Spring.defaultSpatial.damping, 0.9, accuracy: 1e-9)
         // Settling order from linear-system physics (ts ~ 4/(zeta*wn)): fast
         // settles first, slow last.

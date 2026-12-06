@@ -76,14 +76,21 @@ open class HighlightableButton: HighlightTrackingButton {
             }
             overlay.backgroundColor = color
             overlay.frame = self.bounds
+            overlay.layer.cornerRadius = self.layer.cornerRadius
+            overlay.layer.removeAnimation(forKey: "opacity")
             overlay.alpha = 1.0
+            overlay.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
             // M3 shape morphing: ease an explicitly shaped container toward
             // the pill while pressed (0.2 s = M3 short4, with the state fade).
+            // The overlay morphs in the same block so its radius never lags
+            // the button on morph frames (layoutSubviews alone would trail by
+            // the full 0.2 s).
             let pill = floor(self.bounds.height / 2.0)
             if self.layer.cornerRadius > 0.0 && self.layer.cornerRadius < pill {
                 self.pressRestingCornerRadius = self.layer.cornerRadius
                 UIView.animate(withDuration: 0.2, animations: {
                     self.layer.cornerRadius = pill
+                    overlay.layer.cornerRadius = pill
                 })
             }
         } else if let overlay = self.pressOverlayView {
@@ -92,6 +99,7 @@ open class HighlightableButton: HighlightTrackingButton {
                 self.pressRestingCornerRadius = nil
                 UIView.animate(withDuration: 0.2, animations: {
                     self.layer.cornerRadius = resting
+                    overlay.layer.cornerRadius = resting
                 })
             }
             overlay.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, completion: { [weak self, weak overlay] _ in
@@ -169,12 +177,14 @@ open class HighlightTrackingButtonNode: ASButtonNode {
             }
             self.pressOverlayNode.backgroundColor = color
             self.pressOverlayNode.frame = self.bounds
+            self.pressOverlayNode.layer.removeAnimation(forKey: "opacity")
             self.pressOverlayNode.alpha = 1.0
+            self.pressOverlayNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
             let pill = floor(self.bounds.height / 2.0)
             if self.cornerRadius > 0.0 && self.cornerRadius < pill {
                 self.m3PressRestingCornerRadius = self.cornerRadius
                 morph.updateCornerRadius(node: self, cornerRadius: pill)
-                self.pressOverlayNode.cornerRadius = pill
+                morph.updateCornerRadius(node: self.pressOverlayNode, cornerRadius: pill)
             } else {
                 self.pressOverlayNode.cornerRadius = self.cornerRadius
             }
@@ -183,6 +193,7 @@ open class HighlightTrackingButtonNode: ASButtonNode {
             if let resting = self.m3PressRestingCornerRadius {
                 self.m3PressRestingCornerRadius = nil
                 morph.updateCornerRadius(node: self, cornerRadius: resting)
+                morph.updateCornerRadius(node: self.pressOverlayNode, cornerRadius: resting)
             }
             self.pressOverlayNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, completion: { [weak self] _ in
                 guard let self, self.m3PressToken == token else {

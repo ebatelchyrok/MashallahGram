@@ -2,7 +2,7 @@
 
 Ориентир — спека Google M3, не Materialgram. Acceptance: смена seed
 перекрашивает весь клиент без правок компонентов. Точка перекраски одна —
-`makePresentationTheme`, seed→tonal-деривации в репо сейчас нет.
+`makePresentationTheme`, seed→tonal-деривация — движком `submodules/MashallahM3` (см. «Реализовано»).
 
 ## Слой темизации (факты из кода)
 
@@ -46,8 +46,9 @@
 - Свитчи: закрыты без кода — `SwitchNode` это нативный UISwitch (pill из коробки),
   цвета `frame/content/handle` идут из `list.itemSwitchColors` у всех владельцев,
   т.е. через seed-деривацию; точные метрики M3 — отступление 4 в чеклисте.
-  Слайдеры (`sliderView` + `itemAccentColor`, кастомная геометрия) и segmented —
-  только с симулятором.
+  Слайдеры (`sliderView` + `itemAccentColor`, кастомная геометрия) —
+  только с симулятором; segmented приземлён (`SegmentedControlNode.swift`,
+  пресс — `SegmentedControlTheme.pressOverlayColor`).
 - Иконки: `BundleIconComponent.swift` — ассеты по имени+tint, Material
   Symbols не подключены. Открыто: путь каталога `.xcassets` для маппинга.
 - Press: `Display/Source/HighlightableButton.swift:16` — alpha 0.4↔1.0,
