@@ -261,6 +261,8 @@ private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: Masha
     let incomingForceSync = theme.forceSync
     let incomingStarGift = theme.starGift
     let separator = UIColor(argb: scheme.outlineVariant)
+    // M3 navigation bar unselected icon/label (spec onSurfaceVariant).
+    let onSurfaceVariant = UIColor(argb: scheme.onSurfaceVariant)
     // M3 pressed state layer (spec: on-surface at 10% over the container). List
     // and chat-list highlights are background fills, so the translucent overlay
     // doubles as the state layer over any cell background.
@@ -285,7 +287,17 @@ private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: Masha
     // Input field = surfaceContainerHighest (spec filled text field); stock
     // alphas kept (0.95 dark / 0.8 light).
     let rootController = theme.rootController.withUpdated(
-        tabBar: theme.rootController.tabBar.withUpdated(separatorColor: separator),
+        // M3 navigation bar: unselected icon/label = onSurfaceVariant (spec),
+        // selected stays primary via accent derivation (the indicator pill
+        // spec pairs with onSecondaryContainer needs a simulator);
+        // badges = error role (spec); stock label alpha kept (0.8 light).
+        tabBar: theme.rootController.tabBar.withUpdated(
+            separatorColor: separator,
+            iconColor: onSurfaceVariant,
+            textColor: onSurfaceVariant.withAlphaComponent(dark ? 1.0 : 0.8),
+            badgeBackgroundColor: UIColor(argb: scheme.error),
+            badgeTextColor: UIColor(argb: scheme.onError)
+        ),
         navigationBar: theme.rootController.navigationBar.withUpdated(
             separatorColor: separator,
             blurredBackgroundColor: UIColor(argb: scheme.surface).withAlphaComponent(0.9)
@@ -299,13 +311,29 @@ private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: Masha
             separatorColor: separator
         )
     )
+    // Emoji/sticker search tints (spec: supporting text/icons =
+    // onSurfaceVariant, selected = onSurface, selection wash = state layer);
+    // inner search field = filled text field (surfaceContainerHighest); stock
+    // per-theme alphas kept (the vibrant path tints content overlays).
+    let onSurface = UIColor(argb: scheme.onSurface)
     var chat = theme.chat.withUpdated(
         inputPanel: theme.chat.inputPanel.withUpdated(
             panelSeparatorColor: separator,
             inputBackgroundColor: UIColor(argb: scheme.surfaceContainerHighest).withAlphaComponent(dark ? 0.95 : 0.8)
         ),
         inputMediaPanel: theme.chat.inputMediaPanel.withUpdated(
-            panelSeparatorColor: separator
+            panelSeparatorColor: separator,
+            panelContentVibrantSearchOverlayColor: onSurfaceVariant.withAlphaComponent(dark ? 1.0 : 0.55),
+            panelContentVibrantSearchOverlaySelectedColor: onSurface.withAlphaComponent(dark ? 1.0 : 0.6),
+            panelContentVibrantSearchOverlayHighlightColor: onSurface.withAlphaComponent(dark ? 0.25 : 0.02),
+            panelContentOpaqueSearchOverlayColor: onSurfaceVariant,
+            panelContentOpaqueSearchOverlaySelectedColor: onSurface.withAlphaComponent(dark ? 1.0 : 0.4),
+            panelContentOpaqueSearchOverlayHighlightColor: onSurface.withAlphaComponent(dark ? 0.25 : 0.1),
+            stickersSectionTextColor: onSurfaceVariant,
+            stickersSearchBackgroundColor: UIColor(argb: scheme.surfaceContainerHighest),
+            stickersSearchPlaceholderColor: onSurfaceVariant,
+            stickersSearchPrimaryColor: onSurface,
+            stickersSearchControlColor: onSurfaceVariant
         )
     )
     // Sheet/menu containers = surfaceContainer (dialog shares the sheet field —

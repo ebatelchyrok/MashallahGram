@@ -299,7 +299,7 @@ public func blockedPeersController(context: AccountContext, blockedPeersContext:
         
         var emptyStateItem: ItemListControllerEmptyStateItem?
         if blockedPeersState.peers.isEmpty && !blockedPeersState.canLoadMore {
-            emptyStateItem = ItemListTextEmptyStateItem(text: presentationData.strings.BlockedUsers_Info)
+            emptyStateItem = ItemListTextEmptyStateItem(text: presentationData.strings.BlockedUsers_Info, theme: presentationData.theme)
         }
         
         let previousStateValue = previousState

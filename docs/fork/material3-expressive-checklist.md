@@ -43,6 +43,10 @@ CI/симулятора, локально в этом раунде не сним
   Чёрные страницы нетронуты (AMOLED-путь + паттерн M3-on-OLED: surface чёрный,
   элевация — тональными контейнерами). Порядок элевации stock (страница <
   ячейки < модалки) сохранён.
+- [x] Поиск медиа-панели (`inputMediaPanel` в `applyMashallahM3Surfaces`):
+  оверлеи → `onSurface`/`onSurfaceVariant` (база/выбранное/хайлайт, stock-альфы
+  по темам сохранены), поле → `surfaceContainerHighest`, плейсхолдер/контрол →
+  `onSurfaceVariant`, секции → `onSurfaceVariant`; чинит `EmptySearchResultsView`.
 - [x] Достижимость: `m3Enabled`/`m3Seed` в experiments `DebugController`
   (stableId 124/125, хвост секции — порядок соблюдён); M3 включается тумблером,
   сид меняется живьём без рестарта.
@@ -76,19 +80,27 @@ CI/симулятора, локально в этом раунде не сним
 | Press/ripple: ячейки списков, `HighlightableButton`/`HighlightableButtonNode`/`NavigationButtonComponent.View` | state-layer pressed 0.10 (`M3StateLayer.pressed`) вместо alpha 0.4; оверлей синхронизируется в `layoutSubviews`/`layout`, радиус — от формы кнопки; покадровая проверка — симулятор/CI | [x] |
 | Motion: overlay-переходы шитов/диалогов | `m3OverlayMotion` (emphasized enter-spring 0.5 / accelerate-exit 0.3) за гейтом `m3Active` в `ActionSheet`/`Alert`; токены верифицированы хост-тестом (`MashallahM3Tests.testMotionTokenMath`) | [x] |
 | Motion в компонентах | `M3MotionDuration`/`M3Easing`/`M3Spring`, hero-переходы — привязка в компонентах, нужен симулятор | [ ] |
-| Список чатов, поиск (`SearchBarNode`, pill) | pill читает `inputFill`, фон позади — `navigationBar.blurredBackgroundColor` (`SearchBarNode.swift:790`): backdrop → `surface`, pill → `surfaceContainerHigh`, текст → `onSurface`, плейсхолдер/иконки → `onSurfaceVariant` (spec-роли search bar); сепараторы хрома → `outlineVariant`; M3 navigation bar (индикатор, поведение) — нужен симулятор | [ ] |
+| Поиск чат-листа (`SearchBarNode`, pill) | pill читает `inputFill`, фон позади — `navigationBar.blurredBackgroundColor` (`SearchBarNode.swift:790`): backdrop → `surface`, pill → `surfaceContainerHigh`, текст → `onSurface`, плейсхолдер/иконки → `onSurfaceVariant` (spec-роли search bar); сепараторы хрома → `outlineVariant` | [x] |
+| M3 navigation bar: цвета (чат-лист) | невыбранные иконка/текст → `onSurfaceVariant` (spec, stock-альфа лейбла 0.8 light сохранена), бейджи → `error`/`onError` (spec); фон — surface (blur 0.9 stock), сепаратор → `outlineVariant`, выбранные — primary через accent-деривацию | [x] |
+| M3 navigation bar: индикатор/поведение | активный pill-индикатор `secondaryContainer` + поведение — новый UI, нужен симулятор | [ ] |
+| Поиск эмодзи/стикеров (`inputMediaPanel`) | оверлеи → `onSurfaceVariant`/`onSurface` (база/выбранное, stock-альфы 0.55/0.6 vibrant, 0.4 opaque-selected, хайлайт 0.02/0.25 vibrant, 0.1/0.25 opaque — opaque-хайлайт ровно state layer pressed), поле → `surfaceContainerHighest` (spec filled text field), плейсхолдер/контрол → `onSurfaceVariant`, primary → `onSurface`, секции → `onSurfaceVariant`; чинит и `EmptySearchResultsView` (читает те же роли) | [x] |
 | Экран чата: бабблы (`ChatMessageBubbleItemNode`) | container-роли: исходящие через `M3RecolorInputs`, входящие → `surfaceContainerHigh` (светлая+тёмная, alpha 0.9 stock сохранена); форма stock осознанно (M3 бабблы чата не задаёт); скролл не тронут (только значения темы) | [x] |
-| Панель ввода (`ChatTextInputPanelNode`) | поле → `surfaceContainerHighest` (spec filled text field, alpha stock 0.95/0.8), сепараторы → `outlineVariant`; icon buttons/shape morphing — нужен симулятор | [ ] |
-| Медиавьюер (`GalleryController`) | хром берёт `PresentationData` (перекрашивается сидом без правок); expressive app bar (новый элемент), scrim только как media-overlay — нужен симулятор | [ ] |
+| Панель ввода: поле (`ChatTextInputPanelNode`) | поле → `surfaceContainerHighest` (spec filled text field, alpha stock 0.95/0.8), сепараторы → `outlineVariant` | [x] |
+| Панель ввода: icon buttons | цвета — роли `inputPanel` (`panelControlColor`/`actionControlForegroundColor`, перекрашиваются сидом через деривацию); shape morphing — нужен симулятор | [ ] |
+| Медиавьюер: оверлеи (`GalleryController`) | галерейные поверхности (контекстные меню, оверлеи распознавания, link-действия — `GalleryUI/Sources/Items/*`) читают `presentationData.theme` и перекрашиваются сидом; топ-бар осознанно фиксированно тёмный (`darkNavigationTheme`, см. отступление 9) | [x] |
+| Медиавьюер: expressive app bar | новый элемент (контейнер + поведение скролла) — нужен симулятор | [ ] |
 | Настройки и подразделы (`SettingsRows`, 12 секций) | list (сепараторы → `outlineVariant`), switch готов (цвета `itemSwitchColors` через деривацию) | [x] |
-| Профиль/контакты, поиск | plain-путь — база темы (`profilePanePresentationData` возвращает base; `profilePaneTheme`/`profileCardTheme` наследуют `m3Active`/`forceSync`/`starGift`; сепараторы → `outlineVariant`); colored-путь — peer-цвета поверх `base.list`; FAB-меню где применимо — follow-up | [ ] |
+| Профиль/контакты, поиск (база) | plain-путь — база темы (`profilePanePresentationData` возвращает base; `profilePaneTheme`/`profileCardTheme` наследуют `m3Active`/`forceSync`/`starGift`; сепараторы → `outlineVariant`); colored-путь — peer-цвета поверх `base.list` (идентичность пира, скилл: фиксированные цвета вместо wallpaper-tint); контакты (фон, индекс `itemAccentColor`, `SearchBarNode`) — всё из темы | [x] |
+| Профиль: FAB-меню | новый элемент, владельцев нет — follow-up, нужен симулятор | [ ] |
 | Контекстные меню (`ContextActionsContainerNode`) | shape extraSmall 4 + контейнер `surfaceContainer` (alpha 0.78 stock сохранена) | [x] |
-| Split button, button groups | новые компоненты, владельцы не определены — follow-up | [ ] |
+| Button groups | M3-семантику (связанные взаимо-полезные действия) покрывает `SegmentedControl` (маппинг — ряд выше); звонки (`ButtonGroupView`) — намеренно раздельные круглые кнопки, не connected-группа | [x] |
+| Split button | семантика (default + variants) уже есть — long-press отправки (`sendButtonLongPressEnabled`, schedule/silent-меню, цвета из темы); визуальный split-контейнер — владельцев нет, follow-up, нужен симулятор | [ ] |
 | Индикаторы загрузки | stock-индикаторы берут accent из темы и перекрашиваются сидом; wavy progress — `M3WavyProgressNode` (волна + трек, слабый таргет `CADisplayLink`, старт только когда видим) в `ChatListEmptyNode` и `ItemListLoadingIndicatorEmptyStateItem`; покадровая проверка — симулятор/CI | [x] |
-| Пустые состояния | тексты — цвета темы (перекрашиваются сидом); M3-композиция (иллюстрация + headline/body/action) — поскриновые решения, нужен симулятор | [ ] |
+| Пустые состояния: тексты | цвета темы: `ChatListEmptyNode` (`itemPrimary/SecondaryTextColor`), `EmptyStateIndicatorComponent` (primary/secondary/accent + сепараторы `itemPlainSeparatorColor` → `outlineVariant`), `ItemListTextEmptyStateItem` (параметр `theme`, M3 → `itemSecondaryTextColor`, иначе stock `.gray`) | [x] |
+| Пустые состояния: M3-композиция | иллюстрация + headline/body/action — поскриновые решения, нужен симулятор | [ ] |
 | Свитчи (`SwitchNode` = нативный UISwitch) | pill-геометрия платформы + цвета `itemSwitchColors` через деривацию; точные метрики M3 — отступление 4 | [x] |
 | Segmented: M3-маппинг | выбранный сегмент — контейнерный тон (никогда цвет трека), текст — on-surface, пресс — `M3StateLayer.pressed`; геометрия stock (кастомную вслепую не менять) | [x] |
-| Слайдеры | кастомная геометрия, вслепую не менять — нужен симулятор | [ ] |
+| Слайдеры (`SliderContextItem`) | fill — `itemCheckColors.fillColor`, on-fill текст — `itemCheckColors.foregroundColor` (тон-пара, convention как `NavigationBarTheme.accentForegroundColor`), живой репейнт в `updateValue` (init оставлял fill stale при тумблере); кастомная геометрия stock (вслепую не менять) — покадровая проверка на симуляторе/CI | [x] |
 
 ## Отступления от спеки (осознанные, списком)
 
@@ -113,8 +125,16 @@ CI/симулятора, локально в этом раунде не сним
    `surfaceContainerHighest`: точные контейнерные роли спеки (search bar /
    filled text field); мёртвая запись в `navigationSearchBar.backgroundColor`
    убрана — фон позади пилюли читается из `navigationBar.blurredBackgroundColor`.
-9. Press/ripple покрыт только для overlay-паттерна (меню/шиты/диалоги):
-   on-surface 10% поверх `surfaceContainer`; alert-дивидеры — `outlineVariant`
-   (highlight-поле им больше не делится). Плоские fills списков/чат-листа и
-   `HighlightableButton` оставлены stock — вслепую не менять. Текст/иконки
-   поиска — `onSurface`/`onSurfaceVariant` по спеке search bar.
+9. Топ-бар медиавьюера — фиксированно тёмный `darkNavigationTheme`
+   (белое на чёрном), не красится сидом: иммерсивная media-поверхность,
+   контраст поверх фото важнее dynamic color; M3-спеки галереи нет, скилл
+   (design-foundations: media overlay) требует локализовать прозрачность
+   у медиа и держать читаемый фолбэк. Галерейные меню/оверлеи при этом
+   идут через тему и перекрашиваются.
+10. Press/ripple: state layer pressed 0.10 — overlay-паттерн (меню/шиты/
+   диалоги, оверлей поверх `surfaceContainer`), ячейки списков
+   (`itemHighlightedBackgroundColor`/`pinnedItemHighlightedBackgroundColor`
+   через Surfaces) и `HighlightableButton`-семейство (`m3PressOverlayColor`,
+   синхронизация оверлея в `layoutSubviews`/`layout`, радиус от формы
+   кнопки); alert-дивидеры — `outlineVariant`. Текст/иконки поиска —
+   `onSurface`/`onSurfaceVariant` по спеке search bar.
