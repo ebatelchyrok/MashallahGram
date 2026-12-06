@@ -2,13 +2,19 @@ name: SAM22-sim
 
 # Тяжёлый контур CI (SAM-69): simulator IPA как артефакт, БЕЗ релиза.
 # Триггеры: workflow_dispatch (ручной, было), workflow_call (гейт для
-# autoupdate-watcher: вызов на ветке update/<tag>), pull_request types:[labeled]
-# (лейбл heavy-ci на PR в custom/master). Nightly-cron нет сознательно:
-# macOS-биллинг x10, холодный прогон ~470 billed-min — кэш согревает
+# autoupdate-watcher: вызов на ветке update/<tag>), pull_request
+# (types: opened/synchronize/reopened/labeled) на ветки custom/master/dev.
+# На PR запуск идёт только с лейблом heavy-ci (см. if в job sim);
+# без лейбла job скипается и macOS-раннер не занимается.
+# paths-ignore НЕТ сознательно: для labeled-событий файлового диффа нет,
+# фильтр ненадёжен; экономия на docs-PR — ручная (лейбл просто не ставят).
+# Nightly-cron нет сознательно: macOS-биллинг x10, кэш согревает повторный
 # labeled-запуск, cron жег бы минуты каждую ночь.
 # Замер cold/warm (честно, из CI после мержа): cold = первый labeled-прогон
-# после мержа SAM-69 (~470 billed-min по диагнозу задачи), warm = второй
-# прогон на том же кэше; цифры дописать сюда по факту двух прогонов.
+# после мержа SAM-69, warm = второй прогон на том же кэше. Шаг
+# "Report billed minutes" печатает wall-clock и оценку billed-min
+# (macOS x10, округление вверх); цифры ниже — TBD до двух пост-мерж прогонов.
+# cold: TBD billed-min (wall TBD мин); warm: TBD billed-min (wall TBD мин).
 # Быстрый контур на каждый PR — pr-fast.yml (минуты на ubuntu).
 
 on:
@@ -26,11 +32,8 @@ on:
         type: string
         default: ''
   pull_request:
-    branches: [custom, master]
-    types: [labeled]
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
+    branches: [custom, master, dev]
+    types: [opened, synchronize, reopened, labeled]
 
 concurrency:
   group: sam22-sim-${{ github.event.pull_request.number || github.ref }}
@@ -47,6 +50,9 @@ jobs:
         with:
           submodules: 'recursive'
           fetch-depth: '0'
+
+      - name: Record build start time
+        run: echo "BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set active Xcode path
         run: |
@@ -107,3 +113,15 @@ jobs:
           name: sim-ipa
           path: /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
           retention-days: 1
+
+      - name: Report billed minutes
+        # Честный замер cold/warm для отчёта SAM-69: wall-clock шага сборки
+        # (без checkout) и оценка billed-min (macOS-биллинг x10, округление
+        # вверх). Цифры из лога этого шага перенести в header-комментарий выше:
+        # cold = первый labeled-прогон после мержа, warm = второй на том же кэше.
+        if: always()
+        run: |
+          END=$(date +%s)
+          WALL_MIN=$(( (END - BUILD_START + 59) / 60 ))
+          BILLED_MIN=$(( WALL_MIN * 10 ))
+          echo "wall-clock: ~${WALL_MIN} min -> billed (macOS x10): ~${BILLED_MIN} min"

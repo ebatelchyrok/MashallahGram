@@ -13,6 +13,13 @@ on:
     tags:
       - 'build-*'
 
+# Сериализует параллельные запуски по одному ref: два одновременных
+# gh release create по тегу build-* гонялись и второй падал на существующем
+# релизе. Релизы не отменяем (cancel-in-progress: false), а ставим в очередь.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: macos-15
@@ -100,11 +107,24 @@ jobs:
       - name: Generate changelog
         run: |
           cd /Users/Shared/telegram-ios
-          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || git rev-list --max-parents=0 HEAD)
+          # Прошлый тег: ближайший тег до HEAD. Если сам HEAD затеган
+          # (сборка прямо на теге) — ищем от HEAD^, иначе диапазон был бы пуст.
+          # Без тегов вообще — вся история: диапазон ROOT..HEAD пропускал бы
+          # корневой коммит (off-by-one), поэтому листим HEAD целиком.
+          if git describe --tags --abbrev=0 --exact-match HEAD >/dev/null 2>&1; then
+            FROM=HEAD^
+          else
+            FROM=HEAD
+          fi
+          if PREV_TAG=$(git describe --tags --abbrev=0 "$FROM" 2>/dev/null); then
+            RANGE="${PREV_TAG}..HEAD"
+          else
+            RANGE=HEAD
+          fi
           {
             echo "Telegram ${{ env.APP_VERSION }} (${{ env.BUILD_NUMBER }})"
             echo
-            git log "${PREV_TAG}..HEAD" --format='- %h %s'
+            git log "${RANGE}" --format='- %h %s'
           } > "$GITHUB_WORKSPACE/CHANGELOG.md"
           cat "$GITHUB_WORKSPACE/CHANGELOG.md"
 

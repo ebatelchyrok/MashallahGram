@@ -1,6 +1,6 @@
 name: PR fast
 
-# Быстрый контур CI (SAM-69): чеки на каждый PR в custom/master, минуты на ubuntu.
+# Быстрый контур CI (SAM-69): чеки на каждый PR в custom/master/dev, минуты на ubuntu.
 # Состав контуров: быстрый — только этот workflow, обязателен на каждый PR.
 # Тяжёлый — sam22-sim.yml (dispatch + workflow_call + лейбл heavy-ci на PR).
 # Nightly-cron нет сознательно: sim-билд идёт с x10 macOS-биллингом, кэш
@@ -8,7 +8,7 @@ name: PR fast
 
 on:
   pull_request:
-    branches: [custom, master]
+    branches: [custom, master, dev]
 
 concurrency:
   group: pr-fast-${{ github.event.pull_request.number || github.ref }}
@@ -63,38 +63,71 @@ jobs:
           ruby -ryaml -e 'Dir.glob(".github/workflows/*.yml").each { |f| YAML.load_file(f); puts "OK #{f}" }'
 
       - name: Check pins and banned actions
+        # YAML-aware (stdlib): ловит runs-on массивы, SHA-пины и macos-14,
+        # которые плоский regex пропускал. macOS-лейн обязан читать
+        # versions.json; Xcode-пин сверяется с ключом xcode.
         run: |
-          python3 -c '
-          import glob, json, re, sys
+          ruby -rjson -ryaml -e '
           errors = []
-          xcode = json.load(open("versions.json"))["xcode"]
-          for path in glob.glob(".github/workflows/*.yml"):
-              text = open(path).read()
-              for runner in re.findall(r"runs-on:\s*(\S+)", text):
-                  if re.fullmatch(r"macos-1[123]", runner):
-                      errors.append(f"{path}: removed runner image {runner}")
-              for action, ver in re.findall(r"uses:\s*actions/([\w-]+)@v?(\d+)", text):
-                  if action == "checkout" and int(ver) < 4:
-                      errors.append(f"{path}: actions/checkout@v{ver}, need v4+")
-                  if action in ("create-release", "upload-release-asset"):
-                      errors.append(f"{path}: archived action {action}")
-              for pin in re.findall(r"Xcode_([\d.]+)\.app", text):
-                  if pin != xcode:
-                      errors.append(f"{path}: Xcode pin {pin} != versions.json {xcode}")
-              if re.search(r"runs-on:\s*macos-", text) and "versions.json" not in text:
-                  errors.append(f"{path}: macOS lane must read Xcode from versions.json")
-          if errors:
-              print("\n".join(errors)); sys.exit(1)
-          print(f"pins OK: Xcode {xcode}, no removed runners, no archived actions")
+          versions = JSON.parse(File.read("versions.json"))
+          xcode = versions["xcode"]
+          puts "pins: " + versions.select { |k, _| %w[app xcode bazel macos].include?(k) }.inspect
+          Dir.glob(".github/workflows/*.yml").sort.each do |f|
+            data = YAML.load_file(f)
+            (data["jobs"] || {}).each do |name, job|
+              next unless job.is_a?(Hash)
+              runners = job["runs-on"]
+              runners = [runners] unless runners.is_a?(Array)
+              runners.each do |r|
+                next unless r.is_a?(String)
+                if r =~ /\Amacos-1[0-4](\z|-)/
+                  errors << "#{f} [#{name}]: removed runner image #{r}"
+                end
+              end
+              (job["steps"] || []).each do |s|
+                next unless s.is_a?(Hash)
+                u = s["uses"].to_s
+                if u =~ %r{\Aactions/checkout@(.+)\z}
+                  ver = $1
+                  if ver =~ /\Av?(\d+)\z/
+                    errors << "#{f} [#{name}]: actions/checkout@#{ver}, need v4+" if $1.to_i < 4
+                  elsif ver !~ /\A[0-9a-f]{40}\z/
+                    errors << "#{f} [#{name}]: actions/checkout@#{ver} is neither a version tag nor a full SHA pin"
+                  end
+                end
+                if u =~ %r{\Aactions/(create-release|upload-release-asset)@}
+                  errors << "#{f} [#{name}]: archived action #{$1}"
+                end
+              end
+            end
+            text = File.read(f)
+            text.scan(/Xcode_([\d.]+)\.app/) do |m|
+              errors << "#{f}: Xcode pin #{m[0]} != versions.json #{xcode}" if m[0] != xcode
+            end
+            if text =~ /runs-on:\s*macos-/ && !text.include?("versions.json")
+              errors << "#{f}: macOS lane must read Xcode from versions.json"
+            end
+          end
+          if errors.empty?
+            puts "pins OK: Xcode #{xcode}, no removed runners, no archived actions"
+          else
+            puts errors
+            exit 1
+          end
           '
 
   patch-layer:
-    # Целостность патч-слоя форка (офлайн, без сборки): каждый хук-файл из
-    # таблицы docs/fork/patch-layer.md существует в checkout. Резолв по
-    # basename через git ls-files: реестр дрейфует по префиксам (пишет
-    # TelegramCore/... вместо submodules/TelegramCore/...), а identity
-    # хук-файла — его имя. Пути с "..." пропущены — в реестре они сокращены;
-    # спэны-символы без расширения (setTyping/.../...) — не файлы, тоже пропуск.
+    # Целостность патч-слоя форка (без сборки):
+    # 1) каждый файл-хук из таблицы docs/fork/patch-layer.md резолвится
+    #    в checkout. Реестр сокращает префиксы через "..." (пишет
+    #    TelegramCore/... вместо submodules/TelegramCore/...), поэтому матч —
+    #    по длиннейшему конкретному суффиксу через git ls-files, а не
+    #    по basename и не пропуском "..." как раньше;
+    # 2) дифф PR применяется к актуальному base без конфликтов (шаг
+    #    mergeable ниже — та же проверка, что показывает
+    #    "This branch has no conflicts" в UI PR; ловит конфликты rebase).
+    # Спэны-символы без пути/расширения (setTyping, updatePresence) — не файлы:
+    # они не резолвятся, но явно логируются как SKIP, а не молча пропускаются.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -102,35 +135,69 @@ jobs:
           submodules: 'false'
           fetch-depth: '1'
 
-      - name: Check patch registry files exist
+      - name: Check patch registry files resolve
         run: |
-          python3 -c '
+          python3 - <<'EOF'
           import re, subprocess, sys
           rows = [l for l in open("docs/fork/patch-layer.md")
                   if l.startswith("|") and "---" not in l][1:]
           assert rows, "patch-layer.md: hook table not found"
-          # Все имена файлов репозитория один раз: резолв хука — по basename,
-          # реестр дрейфует по префиксам (TelegramCore/... вместо submodules/...).
-          names = {}
-          out = subprocess.run(["git", "ls-files"],
-                               capture_output=True, text=True, check=True).stdout.split()
-          for f in out:
-              names.setdefault(f.rsplit("/", 1)[-1], f)
-          missing, checked = [], 0
+          files = subprocess.run(["git", "ls-files"],
+                                 capture_output=True, text=True,
+                                 check=True).stdout.splitlines()
+          missing, skipped, checked = [], [], 0
           for row in rows:
-              for span in set(re.findall(r"`([^`]+)`", row)):
-                  path = re.sub(r":[0-9,\-]+$", "", span)
-                  if "/" not in path or "..." in path:
-                      continue
-                  base = path.rsplit("/", 1)[1]
-                  if "." not in base:
-                      continue  # символ кода (setTyping/setEncryptedTyping), не файл
-                  checked += 1
-                  if base not in names:
-                      missing.append(f"{path} (row: {row.strip()[:80]})")
-                  else:
-                      print(f"OK {base} <- {names[base]}")
+              for span in sorted(set(re.findall(r"`([^`]+)`", row))):
+                  # В одном спэне бывает пара путей через " + ".
+                  for part in re.split(r"\s*\+\s*", span):
+                      path = re.sub(r":[0-9,\-\s]+$", "", part.strip())
+                      base = path.rsplit("/", 1)[-1] if "/" in path else path
+                      if "/" not in path or "." not in base:
+                          skipped.append(f"{path} (row: {row.strip()[:60]})")
+                          continue
+                      # Сокращённый префикс "...": матчим по длиннейшему
+                      # конкретному суффиксу, точные пути — как есть.
+                      key = path.split("...")[-1].strip("/") if "..." in path else path.strip("/")
+                      cands = [f for f in files
+                               if f == key or f.endswith("/" + key)]
+                      checked += 1
+                      if not cands:
+                          missing.append(f"{path} (row: {row.strip()[:80]})")
+                      else:
+                          extra = f" (+{len(cands) - 1} ambiguous)" if len(cands) > 1 else ""
+                          print(f"OK {path} <- {cands[0]}{extra}")
+          for s in sorted(set(skipped)):
+              print(f"SKIP symbol (not a file): {s}")
+          print(f"resolved={checked} skipped-symbols={len(set(skipped))} rows={len(rows)}")
           if missing:
-              print("missing hook files:\n" + "\n".join(missing)); sys.exit(1)
-          print(f"patch-layer OK: {checked} hook files exist, {len(rows)} rows")
-          '
+              print("unresolved hook files:\n" + "\n".join(missing)); sys.exit(1)
+          if checked == 0:
+              print("FAIL: no hook files resolved, check is vacuous"); sys.exit(1)
+          print(f"patch-layer OK: {checked} hook files resolve, {len(rows)} rows")
+          EOF
+
+      - name: Check PR diff applies to base without conflicts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          N="${{ github.event.pull_request.number }}"
+          for i in $(seq 1 12); do
+            OUT=$(gh pr view "$N" --json mergeable,mergeStateStatus -q '"\(.mergeable) \(.mergeStateStatus)"')
+            echo "attempt $i: $OUT"
+            case "$OUT" in
+              UNKNOWN*)
+                sleep 10
+                continue
+                ;;
+              MERGEABLE*)
+                echo "OK: PR diff applies to current base without conflicts ($OUT)"
+                exit 0
+                ;;
+              *)
+                echo "FAIL: PR has conflicts or cannot merge: $OUT"
+                exit 1
+                ;;
+            esac
+          done
+          echo "FAIL: mergeability stayed UNKNOWN, re-run the checks"
+          exit 1
