@@ -1,6 +1,6 @@
 name: PR fast
 
-# Быстрый контур CI (SAM-69): чеки на каждый PR в custom/master/dev, минуты на ubuntu.
+# Быстрый контур CI (SAM-69): чеки на каждый PR в master/dev, минуты на ubuntu.
 # Состав контуров: быстрый — только этот workflow, обязателен на каждый PR.
 # Тяжёлый — sam22-sim.yml (dispatch + workflow_call + лейбл heavy-ci на PR).
 # Nightly-cron нет сознательно: sim-билд идёт с x10 macOS-биллингом, кэш
@@ -8,7 +8,11 @@ name: PR fast
 
 on:
   pull_request:
-    branches: [custom, master, dev]
+    branches: [master, dev]
+
+# Минимум прав: checkout + API-чтение PR (mergeable-чек ниже).
+permissions:
+  contents: read
 
 concurrency:
   group: pr-fast-${{ github.event.pull_request.number || github.ref }}
@@ -117,6 +121,10 @@ jobs:
           '
 
   patch-layer:
+    # Чтение PR нужно mergeable-чеку (`gh pr view`) ниже.
+    permissions:
+      contents: read
+      pull-requests: read
     # Целостность патч-слоя форка (без сборки):
     # 1) каждый файл-хук из таблицы docs/fork/patch-layer.md резолвится
     #    в checkout. Реестр сокращает префиксы через "..." (пишет

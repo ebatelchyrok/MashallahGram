@@ -3,7 +3,7 @@ name: SAM22-sim
 # Тяжёлый контур CI (SAM-69): simulator IPA как артефакт, БЕЗ релиза.
 # Триггеры: workflow_dispatch (ручной, было), workflow_call (гейт для
 # autoupdate-watcher: вызов на ветке update/<tag>), pull_request
-# (types: opened/synchronize/reopened/labeled) на ветки custom/master/dev.
+# (types: opened/synchronize/reopened/labeled) на ветки master/dev.
 # На PR запуск идёт только с лейблом heavy-ci (см. if в job sim);
 # без лейбла job скипается и macOS-раннер не занимается.
 # paths-ignore НЕТ сознательно: для labeled-событий файлового диффа нет,
@@ -14,6 +14,7 @@ name: SAM22-sim
 # после мержа SAM-69, warm = второй прогон на том же кэше. Шаг
 # "Report billed minutes" печатает wall-clock и оценку billed-min
 # (macOS x10, округление вверх); цифры ниже — TBD до двух пост-мерж прогонов.
+# Ориентир до кэширования (диагноз SAM-69): ~470 billed-min за холодный прогон.
 # cold: TBD billed-min (wall TBD мин); warm: TBD billed-min (wall TBD мин).
 # Быстрый контур на каждый PR — pr-fast.yml (минуты на ubuntu).
 
@@ -32,7 +33,7 @@ on:
         type: string
         default: ''
   pull_request:
-    branches: [custom, master, dev]
+    branches: [master, dev]
     types: [opened, synchronize, reopened, labeled]
 
 concurrency:
@@ -80,7 +81,7 @@ jobs:
           # Тот же BAZEL_USER_ROOT, с которым идёт сборка ниже: раньше
           # кэшировался ~/.cache/bazel и на прогрев не влиял.
           path: /private/var/tmp/_bazel_containerhost
-          key: sim-bazel-${{ hashFiles('MODULE.bazel', '.bazelrc', 'versions.json') }}
+          key: sim-bazel-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', '.bazelrc', 'versions.json') }}
           restore-keys: sim-bazel-
 
       - name: Create canonical source directory
