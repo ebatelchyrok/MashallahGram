@@ -200,6 +200,9 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                 guard let self else {
                     return
                 }
+                guard controller?.inProgress == false else {
+                    return
+                }
                 controller?.inProgress = true
                 
                 let disableAuthTokens = self.sharedContext.immediateExperimentalUISettings.disableReloginTokens
@@ -228,6 +231,8 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                         }, error: { error in
                             if let strongSelf = self, let controller = controller {
                                 controller.inProgress = false
+                                // SAM-53: сырая ошибка в лог устройства — видно и без скриншота алерта.
+                                NSLog("%@", "[SAM-53] auth.sendCode raw error: \(error)")
                                 
                                 let text: String
                                 var actions: [TextAlertAction] = []
@@ -688,7 +693,9 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                     }, error: { error in
                         if let strongSelf = self, let controller = controller {
                             controller.inProgress = false
-                            
+                            // SAM-53: сырая ошибка в лог устройства — видно и без скриншота алерта.
+                            NSLog("%@", "[SAM-53] auth.resendCode raw error: \(error)")
+
                             var actions: [TextAlertAction] = [TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {})]
                             
                             let text: String

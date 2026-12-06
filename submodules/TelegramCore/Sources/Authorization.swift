@@ -7,7 +7,7 @@ import MtProtoKit
 
 public enum AuthorizationCodeRequestError {
     case invalidPhoneNumber
-    case limitExceeded
+    case limitExceeded(info: (Int, String)?)
     case generic(info: (Int, String)?)
     case phoneLimitExceeded
     case phoneBanned
@@ -229,7 +229,7 @@ public func sendAuthorizationCode(accountManager: AccountManager<TelegramAccount
         }
         |> `catch` { error -> Signal<(SendCodeResult, UnauthorizedAccount), AuthorizationCodeRequestError> in
             if error.errorDescription.hasPrefix("FLOOD_WAIT") {
-                return .fail(.limitExceeded)
+                return .fail(.limitExceeded(info: (Int(error.errorCode), error.errorDescription)))
             } else if error.errorDescription == "PHONE_NUMBER_INVALID" {
                 return .fail(.invalidPhoneNumber)
             } else if error.errorDescription == "PHONE_NUMBER_FLOOD" {
@@ -242,7 +242,7 @@ public func sendAuthorizationCode(accountManager: AccountManager<TelegramAccount
                 return account.network.request(Api.functions.account.getPassword(), automaticFloodWait: false)
                 |> mapError { error -> AuthorizationCodeRequestError in
                     if error.errorDescription.hasPrefix("FLOOD_WAIT") {
-                        return .limitExceeded
+                        return .limitExceeded(info: (Int(error.errorCode), error.errorDescription))
                     } else {
                         return .generic(info: (Int(error.errorCode), error.errorDescription))
                     }
@@ -417,7 +417,7 @@ private func internalResendAuthorizationCode(accountManager: AccountManager<Tele
     return account.network.request(Api.functions.auth.resendCode(flags: flags, phoneNumber: number, phoneCodeHash: hash, reason: mappedReason), automaticFloodWait: false)
     |> mapError { error -> AuthorizationCodeRequestError in
         if error.errorDescription.hasPrefix("FLOOD_WAIT") {
-            return .limitExceeded
+            return .limitExceeded(info: (Int(error.errorCode), error.errorDescription))
         } else if error.errorDescription == "PHONE_NUMBER_INVALID" {
             return .invalidPhoneNumber
         } else if error.errorDescription == "PHONE_NUMBER_FLOOD" {
@@ -548,7 +548,7 @@ public func resendAuthorizationCode(accountManager: AccountManager<TelegramAccou
                         return account.network.request(Api.functions.auth.resendCode(flags: 0, phoneNumber: number, phoneCodeHash: hash, reason: nil), automaticFloodWait: false)
                         |> mapError { error -> AuthorizationCodeRequestError in
                             if error.errorDescription.hasPrefix("FLOOD_WAIT") {
-                                return .limitExceeded
+                                return .limitExceeded(info: (Int(error.errorCode), error.errorDescription))
                             } else if error.errorDescription == "PHONE_NUMBER_INVALID" {
                                 return .invalidPhoneNumber
                             } else if error.errorDescription == "PHONE_NUMBER_FLOOD" {
