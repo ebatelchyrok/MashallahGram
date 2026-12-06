@@ -196,8 +196,9 @@ private final class SliderContextItemNode: ASDisplayNode, ContextMenuCustomNode,
         transition.updateSublayerTransformOffset(layer: self.foregroundNode.layer, offset: CGPoint(x: 0.0, y: -foregroundOffset))
         
         transition.updateCornerRadius(node: self.foregroundNode, cornerRadius: min(20.0, foregroundFrame.width * 0.5))
-        // Live M3 toggle repaints the fill (init alone left it stale).
-        self.foregroundNode.backgroundColor = self.presentationData.theme.m3Active ? self.presentationData.theme.list.itemCheckColors.fillColor : UIColor(rgb: 0xffffff)
+        // Live M3 toggle repaints the fill (init alone left it stale) on the
+        // same transition as the knob, so the color never jumps ahead of it.
+        transition.updateBackgroundColor(node: self.foregroundNode, color: self.presentationData.theme.m3Active ? self.presentationData.theme.list.itemCheckColors.fillColor : UIColor(rgb: 0xffffff))
         
         let stringValue = String(format: "%.1fx", self.value)
         

@@ -30,6 +30,16 @@ final class ProfileActionButtonsView: UIView {
         var heroApplied: Bool = false
         var kind: ProfileButtonKind?
         var iconColor: UIColor?
+        /// The menu anchor a tap/long-press hands out: the visible shape (hero in M3 hero mode, glass in stock).
+        /// A hidden glass is never a valid morph source.
+        var contextAnchor: UIView {
+            return self.heroApplied ? self.heroBackground : self.glass
+        }
+        /// The icon's parent: beside the hero background when it shows (the glass is hidden then), inside the
+        /// glass otherwise — the icon must never stay inside a hidden glass, or the hero renders an empty square.
+        var iconParent: UIView {
+            return self.heroApplied ? self.container.contentView : self.glass.contentView
+        }
         /// The glass's tint: the one asked for, and the one shown, which differs while `glassFade` steps toward it.
         var glassTint: GlassBackgroundView.TintColor?
         var shownGlassTint: GlassBackgroundView.TintColor?
@@ -49,10 +59,11 @@ final class ProfileActionButtonsView: UIView {
             self.glass.contentView.addSubview(self.iconView)
             self.source.addSubview(self.container)
             self.source.addSubview(self.label)
-            // The button's menus (More, Mute, Voice Chat, Live Stream) morph out of its glass, which holds the icon
-            // (`docs/context-menu-liquid-morph.md`): the glass is the menus' reference view, never its wrapper, which
-            // would leave the glass behind. The column's press scale stays off, as the legacy action row's and the bar
-            // pills' do: a long press would hand the morph a scaled source.
+            // The button's menus (More, Mute, Voice Chat, Live Stream) morph out of its visible shape, which
+            // holds the icon (`docs/context-menu-liquid-morph.md`): the glass is the menus' reference view in stock
+            // (never its wrapper, which would leave the glass behind), the hero background in M3 hero mode, where the
+            // glass is hidden and would hand the morph an invisible anchor. The column's press scale stays off, as the
+            // legacy action row's and the bar pills' do: a long press would hand the morph a scaled source.
             self.glass.morphsIntoContextMenu = true
             self.source.animateScale = false
             // The label takes no touches, so a tap on it lands on the column, whose layer renders nothing: such a view
@@ -114,7 +125,7 @@ final class ProfileActionButtonsView: UIView {
                     gesture.cancel()
                     return
                 }
-                self.onLongPress?(kind, button.glass, gesture)
+                self.onLongPress?(kind, button.contextAnchor, gesture)
             }
             self.buttons.append(button)
         }
@@ -160,6 +171,16 @@ final class ProfileActionButtonsView: UIView {
             } else {
                 button.heroBackground.isHidden = true
                 button.glass.isHidden = false
+            }
+
+            // The hero hides the glass, so the icon cannot stay inside it: reparent beside the hero background,
+            // or the primary M3 button renders as an empty square. Back inside the glass in stock.
+            let iconParent = (hero != nil) ? button.container.contentView : button.glass.contentView
+            if button.iconView.superview !== iconParent {
+                iconParent.addSubview(button.iconView)
+            }
+            if let animatedIconView = button.animatedIcon?.view, animatedIconView.superview !== iconParent {
+                iconParent.addSubview(animatedIconView)
             }
 
             if button.kind != kind || button.iconColor != iconInk || button.heroApplied != (hero != nil) {
@@ -211,7 +232,7 @@ final class ProfileActionButtonsView: UIView {
         guard recognizer.state == .ended, let button = self.buttons.first(where: { $0.source === recognizer.view }), let kind = button.kind else {
             return
         }
-        self.onTap?(kind, button.glass)
+        self.onTap?(kind, button.contextAnchor)
     }
 
     /// Dims every button but `kind` (nil: none), as today while a button's menu is open.
@@ -339,7 +360,8 @@ final class ProfileActionButtonsView: UIView {
                 containerSize: ProfileActionButtonsView.iconBoxSize
             )
             if let view = animatedIcon.view, view.superview == nil {
-                button.glass.contentView.addSubview(view)
+                // `heroApplied` is already current here: a new animated icon lands beside the hero, not in it.
+                button.iconParent.addSubview(view)
             }
             // The new state's animation is loaded by now (an app bundle animation loads at once on the main queue), so
             // it plays from its start, as today's.

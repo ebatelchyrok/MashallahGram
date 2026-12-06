@@ -104,6 +104,11 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     private var validLayout: ContainerViewLayout?
     /// M3 Expressive FAB (floating compose). Stock keeps the nav-bar icon.
     private var m3FabButton: HighlightableButton?
+    /// The FAB's tinted compose glyph, cached by ink color: `updateM3Fab`
+    /// runs on every layout, and re-tinting the same image each time is
+    /// wasted work — a seed/gate repaint only retints when the ink changes.
+    private var m3FabIconImage: UIImage?
+    private var m3FabIconColor: UIColor?
     
     public let context: AccountContext
     private let controlsHistoryPreload: Bool
@@ -824,7 +829,37 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
             self.chatListDisplayNode.updatePresentationData(self.presentationData)
         }
         
+        // SAM-54: a live gate/seed toggle must move the nav compose icon and
+        // the FAB in the same pass. The init path gates the icon once and the
+        // location context re-gates it on its own subscription, so without
+        // this a fast toggle shows both composes (or neither) until the next
+        // nav update — while `requestLayout` below already repaints the FAB.
+        self.syncM3NavCompose()
+        
         self.requestLayout(transition: .immediate)
+    }
+    
+    /// Mirrors the init/live compose gates (`m3Active` hides the nav icon,
+    /// the FAB takes over): runs on every theme update so the header content
+    /// the next layout pass reads is already in sync with `updateM3Fab`.
+    /// Restoring stays in the resting state only (same gate as `updateM3Fab`,
+    /// inverted) — editing, search and reorder keep owning the icon through
+    /// the location context's live path.
+    private func syncM3NavCompose() {
+        guard case .chatList(.root) = self.location, !self.previewing else {
+            return
+        }
+        if self.presentationData.theme.m3Active {
+            self.primaryContext?.rightButton = nil
+        } else if !self.isViewLoaded || (!self.chatListDisplayNode.isEditing && self.chatListDisplayNode.searchDisplayController == nil) {
+            self.primaryContext?.rightButton = NavigationBarComponent.Button(id: "compose",
+                content: .icon(imageName: "Chat List/ComposeIcon"),
+                tint: .accent,
+                action: { [weak self] _ in
+                    self?.composePressed()
+                }
+            )
+        }
     }
     
     func tabContextGesture(id: Int32?, sourceNode: ContextExtractedContentContainingNode?, sourceView: ContextExtractedContentContainingView?, gesture: ContextGesture?, keepInPlace: Bool, isDisabled: Bool) {
@@ -3526,7 +3561,11 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         button.layer.shadowRadius = 4.0
         button.layer.shadowOffset = CGSize(width: 0.0, height: 2.0)
         button.m3PressOverlayColor = content.withAlphaComponent(CGFloat(MashallahM3.M3StateLayer.pressed))
-        button.setImage(generateTintedImage(image: UIImage(bundleImageName: "Chat List/ComposeIcon"), color: content), for: .normal)
+        if self.m3FabIconColor == nil || !self.m3FabIconColor!.isEqual(content) {
+            self.m3FabIconColor = content
+            self.m3FabIconImage = generateTintedImage(image: UIImage(bundleImageName: "Chat List/ComposeIcon"), color: content)
+        }
+        button.setImage(self.m3FabIconImage, for: .normal)
         button.accessibilityLabel = self.presentationData.strings.ChatList_EmptyChatListNewMessage
         let fabSize: CGFloat = CGFloat(MashallahM3.M3Fab.mediumSize)
         let bottomChrome = layout.safeInsets.bottom + layout.intrinsicInsets.bottom

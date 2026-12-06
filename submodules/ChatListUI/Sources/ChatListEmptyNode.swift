@@ -133,7 +133,9 @@ public final class ChatListEmptyNode: ASDisplayNode {
         self.secondaryButtonNode.m3PressOverlayColor = theme.m3Active ? theme.list.itemPrimaryTextColor.withAlphaComponent(CGFloat(MashallahM3.M3StateLayer.pressed)) : nil
         self.activityIndicator.isHidden = !self.isLoading || theme.m3Active
         self.wavyIndicator.isHidden = !self.isLoading || !theme.m3Active
-        if !self.wavyIndicator.isHidden {
+        // Pre-hierarchy the link would tick on a detached layer: the wavy
+        // node starts itself in `willEnterHierarchy` once it is on screen.
+        if !self.wavyIndicator.isHidden && self.wavyIndicator.isNodeLoaded {
             self.wavyIndicator.startAnimating()
         }
         
@@ -227,7 +229,9 @@ public final class ChatListEmptyNode: ASDisplayNode {
         self.wavyIndicator.isHidden = !self.isLoading || !theme.m3Active
         if self.wavyIndicator.isHidden {
             self.wavyIndicator.stopAnimating()
-        } else {
+        } else if self.wavyIndicator.isNodeLoaded {
+            // Detached layers don't tick: `willEnterHierarchy` starts a
+            // still-unloaded node once it is on screen.
             self.wavyIndicator.startAnimating()
         }
         
@@ -253,7 +257,7 @@ public final class ChatListEmptyNode: ASDisplayNode {
         self.wavyIndicator.isHidden = !self.isLoading || !self.theme.m3Active
         if self.wavyIndicator.isHidden {
             self.wavyIndicator.stopAnimating()
-        } else {
+        } else if self.wavyIndicator.isNodeLoaded {
             self.wavyIndicator.startAnimating()
         }
     }

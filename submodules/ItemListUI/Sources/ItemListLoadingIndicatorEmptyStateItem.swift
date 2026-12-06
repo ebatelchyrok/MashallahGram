@@ -13,7 +13,15 @@ public final class ItemListLoadingIndicatorEmptyStateItem: ItemListControllerEmp
     }
     
     public func isEqual(to: ItemListControllerEmptyStateItem) -> Bool {
-        return to is ItemListLoadingIndicatorEmptyStateItem
+        if let to = to as? ItemListLoadingIndicatorEmptyStateItem {
+            // A fresh theme object with the same M3 gate and indicator tones
+            // is the same empty state; identity alone would keep a stale
+            // spinner/wavy and stale accent on a live seed/gate toggle (the
+            // controller reuses the node without `node()` when equal).
+            return self.theme.m3Active == to.theme.m3Active && self.theme.list.itemAccentColor.isEqual(to.theme.list.itemAccentColor) && self.theme.list.itemBlocksBackgroundColor.isEqual(to.theme.list.itemBlocksBackgroundColor)
+        } else {
+            return false
+        }
     }
     
     public func node(current: ItemListControllerEmptyStateItemNode?) -> ItemListControllerEmptyStateItemNode {

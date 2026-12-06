@@ -9,6 +9,13 @@ open class HighlightableButton: HighlightTrackingButton {
     public var m3PressOverlayColor: UIColor? {
         didSet {
             if self.m3PressOverlayColor == nil {
+                // A live reset during an active press must also drop the
+                // pill morph: otherwise the resting radius hangs around for
+                // the next press cycle.
+                if let resting = self.pressRestingCornerRadius {
+                    self.pressRestingCornerRadius = nil
+                    self.layer.cornerRadius = resting
+                }
                 self.pressOverlayView?.removeFromSuperview()
                 self.pressOverlayView = nil
             } else if let overlay = self.pressOverlayView, let color = self.m3PressOverlayColor {
@@ -121,6 +128,12 @@ open class HighlightTrackingButtonNode: ASButtonNode {
                 self.pressOverlayNode.frame = self.bounds
                 self.pressOverlayNode.cornerRadius = self.cornerRadius
             } else {
+                // Same live-reset rule as the view variant: drop the pill
+                // morph together with the overlay.
+                if let resting = self.m3PressRestingCornerRadius {
+                    self.m3PressRestingCornerRadius = nil
+                    self.cornerRadius = resting
+                }
                 self.pressOverlayNode.removeFromSupernode()
             }
         }
