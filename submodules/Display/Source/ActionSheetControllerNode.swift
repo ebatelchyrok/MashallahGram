@@ -160,7 +160,8 @@ final class ActionSheetControllerNode: ASDisplayNode, ASScrollViewDelegate {
         
         self.itemGroupsContainerNode.animateDimViewsAlpha(from: 0.0, to: 1.0, duration: 0.4)
         
-        self.layer.animateBounds(from: self.bounds.offsetBy(dx: 0.0, dy: -self.bounds.size.height), to: self.bounds, duration: 0.5, timingFunction: kCAMediaTimingFunctionSpring, completion: { [weak tempDimView] _ in
+        let presentMotion = self.theme.motion
+        self.layer.animateBounds(from: self.bounds.offsetBy(dx: 0.0, dy: -self.bounds.size.height), to: self.bounds, duration: presentMotion.presentDuration, timingFunction: presentMotion.presentCurve.timingFunction, mediaTimingFunction: presentMotion.presentCurve.mediaTimingFunction, completion: { [weak tempDimView] _ in
             tempDimView?.removeFromSuperview()
             completion()
         })
@@ -181,7 +182,8 @@ final class ActionSheetControllerNode: ASDisplayNode, ASScrollViewDelegate {
         }
         self.itemGroupsContainerNode.animateDimViewsAlpha(from: 1.0, to: 0.0, duration: 0.3)
         
-        self.layer.animateBounds(from: self.bounds, to: self.bounds.offsetBy(dx: 0.0, dy: -self.bounds.size.height), duration: 0.35, timingFunction: CAMediaTimingFunctionName.easeOut.rawValue, removeOnCompletion: false, completion: { [weak self, weak tempDimView] _ in
+        let dismissMotion = self.theme.motion
+        self.layer.animateBounds(from: self.bounds, to: self.bounds.offsetBy(dx: 0.0, dy: -self.bounds.size.height), duration: dismissMotion.dismissDuration, timingFunction: CAMediaTimingFunctionName.easeOut.rawValue, mediaTimingFunction: dismissMotion.dismissCurve.mediaTimingFunction, removeOnCompletion: false, completion: { [weak self, weak tempDimView] _ in
             tempDimView?.removeFromSuperview()
             
             self?.dismiss(cancelled)

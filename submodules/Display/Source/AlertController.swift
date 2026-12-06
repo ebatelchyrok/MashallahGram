@@ -20,8 +20,15 @@ public final class AlertControllerTheme: Equatable {
     public let disabledColor: UIColor
     public let controlBorderColor: UIColor
     public let baseFontSize: CGFloat
+    /// Dialog container corner radius. Stock 14; M3 dialog container = 28
+    /// (`M3Shape.extraLarge`), set by the theme mapping when the M3 flag is on.
+    public let containerCornerRadius: CGFloat
+    /// Overlay motion (present/dismiss). Stock = pre-M3 behavior; the M3 mapping
+    /// supplies emphasized/accelerate from the motion tokens. Only the media
+    /// curve and duration are read — stock curves contribute no media timing.
+    public let motion: M3MotionStyle
     
-    public init(backgroundType: ActionSheetControllerThemeBackgroundType, backgroundColor: UIColor, separatorColor: UIColor, highlightedItemColor: UIColor, primaryColor: UIColor, secondaryColor: UIColor, accentColor: UIColor, contrastColor: UIColor, destructiveColor: UIColor, disabledColor: UIColor, controlBorderColor: UIColor, baseFontSize: CGFloat) {
+    public init(backgroundType: ActionSheetControllerThemeBackgroundType, backgroundColor: UIColor, separatorColor: UIColor, highlightedItemColor: UIColor, primaryColor: UIColor, secondaryColor: UIColor, accentColor: UIColor, contrastColor: UIColor, destructiveColor: UIColor, disabledColor: UIColor, controlBorderColor: UIColor, baseFontSize: CGFloat, containerCornerRadius: CGFloat = 14.0, motion: M3MotionStyle = .stockDialog) {
         self.backgroundType = backgroundType
         self.backgroundColor = backgroundColor
         self.separatorColor = separatorColor
@@ -34,6 +41,8 @@ public final class AlertControllerTheme: Equatable {
         self.disabledColor = disabledColor
         self.controlBorderColor = controlBorderColor
         self.baseFontSize = baseFontSize
+        self.containerCornerRadius = containerCornerRadius
+        self.motion = motion
     }
     
     public static func ==(lhs: AlertControllerTheme, rhs: AlertControllerTheme) -> Bool {
@@ -65,6 +74,12 @@ public final class AlertControllerTheme: Equatable {
             return false
         }
         if lhs.baseFontSize != rhs.baseFontSize {
+            return false
+        }
+        if lhs.containerCornerRadius != rhs.containerCornerRadius {
+            return false
+        }
+        if lhs.motion != rhs.motion {
             return false
         }
         return true

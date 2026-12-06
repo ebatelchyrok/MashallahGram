@@ -24,7 +24,7 @@ final class ActionSheetItemGroupNode: ASDisplayNode, ASScrollViewDelegate {
         self.theme = theme
         
         self.centerDimView = UIImageView()
-        self.centerDimView.image = generateStretchableFilledCircleImage(radius: 16.0, color: nil, backgroundColor: self.theme.dimColor)
+        self.centerDimView.image = generateStretchableFilledCircleImage(radius: self.theme.groupCornerRadius, color: nil, backgroundColor: self.theme.dimColor)
         // The dimming drawn around the group's rounded corners, not content.
         self.centerDimView.accessibilityElementsHidden = true
         
@@ -41,7 +41,7 @@ final class ActionSheetItemGroupNode: ASDisplayNode, ASScrollViewDelegate {
         
         self.clippingNode = ASDisplayNode()
         self.clippingNode.clipsToBounds = true
-        self.clippingNode.cornerRadius = 16.0
+        self.clippingNode.cornerRadius = self.theme.groupCornerRadius
         
         self.backgroundEffectView = UIVisualEffectView(effect: UIBlurEffect(style: self.theme.backgroundType == .light ? .light : .dark))
         

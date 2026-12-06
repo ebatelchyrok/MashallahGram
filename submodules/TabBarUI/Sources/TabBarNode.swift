@@ -354,6 +354,10 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
 
     let backgroundNode: NavigationBackgroundNode
     private var tabBarNodeContainers: [TabBarNodeContainer] = []
+    /// M3 navigation-bar active indicator: a secondaryContainer pill behind
+    /// the selected tab's icon (spec). Hidden when the theme carries no
+    /// indicator color (stock).
+    private let selectionIndicatorNode = ASDisplayNode()
     
     private var tapRecognizer: TapLongTapOrDoubleTapGestureRecognizer?
     
@@ -379,6 +383,8 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
         self.isExclusiveTouch = true
 
         self.addSubnode(self.backgroundNode)
+        self.selectionIndicatorNode.isHidden = true
+        self.addSubnode(self.selectionIndicatorNode)
     }
     
     override func didLoad() {
@@ -592,7 +598,10 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
                 node.isSelected = true
                 
                 if !self.reduceMotion && item.item.ringSelection {
-                    ContainedViewLayoutTransition.animated(duration: 0.2, curve: .easeInOut).updateTransformScale(node: node.ringImageNode, scale: 1.0, delay: 0.1)
+                    // M3: the selection pulse rides the expressive emphasized
+                    // motion; stock keeps its ease.
+                    let pulseTransition: ContainedViewLayoutTransition = self.theme.m3Active ? m3ComponentTransition() : .animated(duration: 0.2, curve: .easeInOut)
+                    pulseTransition.updateTransformScale(node: node.ringImageNode, scale: 1.0, delay: 0.1)
                     node.imageNode.layer.animateScale(from: 1.0, to: 0.87, duration: 0.1, removeOnCompletion: false, completion: { [weak node] _ in
                         node?.imageNode.layer.animateScale(from: 0.87, to: 1.0, duration: 0.14, removeOnCompletion: false, completion: { [weak node] _ in
                             node?.imageNode.layer.removeAllAnimations()
@@ -624,7 +633,9 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
                 node.contentWidth = max(contentWidth, imageContentWidth)
                 node.isSelected = false
                 
-                ContainedViewLayoutTransition.animated(duration: 0.2, curve: .easeInOut).updateTransformScale(node: node.ringImageNode, scale: 0.5)
+                // M3: the deselection settles on the expressive motion too.
+                let settleTransition: ContainedViewLayoutTransition = self.theme.m3Active ? m3ComponentTransition() : .animated(duration: 0.2, curve: .easeInOut)
+                settleTransition.updateTransformScale(node: node.ringImageNode, scale: 0.5)
             }
             
             let updatedImageSize = node.imageNode.image?.size ?? CGSize()
@@ -699,6 +710,12 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
             let internalWidth = distanceBetweenNodes * CGFloat(tabBarNodeContainers.count - 1)
             let leftNodeOriginX = (width - internalWidth) / 2.0
             
+            // Without a selected tab or an indicator color there is no M3
+            // pill; the loop below positions it over the selected icon.
+            if self.selectedIndex == nil || self.theme.rootController.tabBar.selectionIndicatorColor == nil {
+                self.selectionIndicatorNode.isHidden = true
+            }
+            
             for i in 0 ..< tabBarNodeContainers.count {
                 let container = tabBarNodeContainers[i]
                 let node = container.imageNode
@@ -715,6 +732,19 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
                 node.hitTestSlop = UIEdgeInsets(top: -3.0, left: -horizontalHitTestInset, bottom: -3.0, right: -horizontalHitTestInset)
                 node.containerNode.hitTestSlop = UIEdgeInsets(top: -3.0, left: -horizontalHitTestInset, bottom: -3.0, right: -horizontalHitTestInset)
                 node.accessibilityFrame = nodeFrame.insetBy(dx: -horizontalHitTestInset, dy: 0.0).offsetBy(dx: 0.0, dy: size.height - nodeSize.height - bottomInset)
+                
+                // M3 active pill behind the selected tab's icon (spec: height
+                // 32, secondaryContainer). The icon sits at the top of the
+                // item frame, so the pill hugs the top too.
+                if let selectedIndex = self.selectedIndex, selectedIndex == i, let indicatorColor = self.theme.rootController.tabBar.selectionIndicatorColor {
+                    let iconWidth = node.imageNode.image?.size.width ?? 0.0
+                    let pillWidth = min(nodeFrame.width - 8.0, max(56.0, iconWidth + 24.0))
+                    let pillFrame = CGRect(x: floor(nodeFrame.midX - pillWidth / 2.0), y: nodeFrame.minY, width: pillWidth, height: 32.0)
+                    self.selectionIndicatorNode.isHidden = false
+                    self.selectionIndicatorNode.backgroundColor = indicatorColor
+                    self.selectionIndicatorNode.cornerRadius = 16.0
+                    transition.updateFrame(node: self.selectionIndicatorNode, frame: pillFrame)
+                }
                 if node.ringColor == nil {
                     node.imageNode.frame = CGRect(origin: CGPoint(), size: nodeFrame.size)
                 }

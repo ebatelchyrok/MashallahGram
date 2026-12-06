@@ -15,6 +15,7 @@ import ComponentDisplayAdapters
 import SwiftSignalKit
 import ChatListHeaderComponent
 import ButtonComponent
+import MashallahM3
 
 public final class ChatListEmptyNode: ASDisplayNode {
     public enum Subject {
@@ -42,6 +43,7 @@ public final class ChatListEmptyNode: ASDisplayNode {
     private let buttonIsShimmering: Bool
     private let secondaryButtonNode: HighlightableButtonNode
     private let activityIndicator: ActivityIndicator
+    private let wavyIndicator: M3WavyProgressNode
     
     private var emptyArchive: ComponentView<Empty>?
     
@@ -94,6 +96,9 @@ public final class ChatListEmptyNode: ASDisplayNode {
         self.secondaryButtonNode = HighlightableButtonNode()
         
         self.activityIndicator = ActivityIndicator(type: .custom(theme.list.itemAccentColor, 22.0, 1.0, false))
+        self.wavyIndicator = M3WavyProgressNode()
+        self.wavyIndicator.lineColor = theme.list.itemAccentColor
+        self.wavyIndicator.trackColor = theme.list.itemBlocksBackgroundColor
         
         var buttonIsHidden = hidesButton
         let animationName: String
@@ -116,6 +121,7 @@ public final class ChatListEmptyNode: ASDisplayNode {
             self.addSubnode(self.descriptionNode)
             self.addSubnode(self.secondaryButtonNode)
             self.addSubnode(self.activityIndicator)
+            self.addSubnode(self.wavyIndicator)
             
             self.animationNode.setup(source: AnimatedStickerNodeLocalFileSource(name: animationName), width: 248, height: 248, playbackMode: .once, mode: .direct(cachePathPrefix: nil))
             self.animationNode.visibility = true
@@ -124,7 +130,14 @@ public final class ChatListEmptyNode: ASDisplayNode {
         self.animationNode.isHidden = self.isLoading
         self.textNode.isHidden = self.isLoading
         self.descriptionNode.isHidden = self.isLoading
-        self.activityIndicator.isHidden = !self.isLoading
+        self.secondaryButtonNode.m3PressOverlayColor = theme.m3Active ? theme.list.itemPrimaryTextColor.withAlphaComponent(CGFloat(MashallahM3.M3StateLayer.pressed)) : nil
+        self.activityIndicator.isHidden = !self.isLoading || theme.m3Active
+        self.wavyIndicator.isHidden = !self.isLoading || !theme.m3Active
+        // Pre-hierarchy the link would tick on a detached layer: the wavy
+        // node starts itself in `willEnterHierarchy` once it is on screen.
+        if !self.wavyIndicator.isHidden && self.wavyIndicator.isNodeLoaded {
+            self.wavyIndicator.startAnimating()
+        }
         
         self.secondaryButtonNode.addTarget(self, action: #selector(self.secondaryButtonPressed), forControlEvents: .touchUpInside)
         
@@ -197,8 +210,10 @@ public final class ChatListEmptyNode: ASDisplayNode {
                 buttonText = strings.ChatList_EmptyTopicsCreate
                 descriptionText = strings.ChatList_EmptyTopicsDescription
         }
-        let string = NSMutableAttributedString(string: text, font: Font.semibold(17.0), textColor: theme.list.itemPrimaryTextColor)
-        let descriptionString = NSAttributedString(string: descriptionText, font: Font.regular(14.0), textColor: theme.list.itemSecondaryTextColor)
+        // SAM-54: M3 roles — headline titleLarge, body bodyMedium.
+        let m3 = theme.m3Active
+        let string = NSMutableAttributedString(string: text, font: Font.semibold(m3 ? m3TypePointSize(.titleLarge) : 17.0), textColor: theme.list.itemPrimaryTextColor)
+        let descriptionString = NSAttributedString(string: descriptionText, font: Font.regular(m3 ? m3TypePointSize(.bodyMedium) : 14.0), textColor: theme.list.itemSecondaryTextColor)
        
         self.textNode.attributedText = string
         self.descriptionNode.attributedText = descriptionString
@@ -207,6 +222,18 @@ public final class ChatListEmptyNode: ASDisplayNode {
         self.button.view?.isHidden = buttonText == nil || self.buttonIsHidden || self.isLoading
     
         self.activityIndicator.type = .custom(theme.list.itemAccentColor, 22.0, 1.0, false)
+        self.secondaryButtonNode.m3PressOverlayColor = theme.m3Active ? theme.list.itemPrimaryTextColor.withAlphaComponent(CGFloat(MashallahM3.M3StateLayer.pressed)) : nil
+        self.wavyIndicator.lineColor = theme.list.itemAccentColor
+        self.wavyIndicator.trackColor = theme.list.itemBlocksBackgroundColor
+        self.activityIndicator.isHidden = !self.isLoading || theme.m3Active
+        self.wavyIndicator.isHidden = !self.isLoading || !theme.m3Active
+        if self.wavyIndicator.isHidden {
+            self.wavyIndicator.stopAnimating()
+        } else if self.wavyIndicator.isNodeLoaded {
+            // Detached layers don't tick: `willEnterHierarchy` starts a
+            // still-unloaded node once it is on screen.
+            self.wavyIndicator.startAnimating()
+        }
         
         if let (size, insets) = self.validLayout {
             self.updateLayout(size: size, insets: insets, transition: .immediate)
@@ -226,7 +253,13 @@ public final class ChatListEmptyNode: ASDisplayNode {
         self.textNode.isHidden = self.isLoading
         self.descriptionNode.isHidden = self.isLoading
         self.button.view?.isHidden = self.buttonText == nil || self.buttonIsHidden || self.isLoading
-        self.activityIndicator.isHidden = !self.isLoading
+        self.activityIndicator.isHidden = !self.isLoading || self.theme.m3Active
+        self.wavyIndicator.isHidden = !self.isLoading || !self.theme.m3Active
+        if self.wavyIndicator.isHidden {
+            self.wavyIndicator.stopAnimating()
+        } else if self.wavyIndicator.isNodeLoaded {
+            self.wavyIndicator.startAnimating()
+        }
     }
     
     public func updateLayout(size: CGSize, insets: UIEdgeInsets, transition: ContainedViewLayoutTransition) {
@@ -238,6 +271,8 @@ public final class ChatListEmptyNode: ASDisplayNode {
         
         let indicatorSize = self.activityIndicator.measure(CGSize(width: 100.0, height: 100.0))
         transition.updateFrame(node: self.activityIndicator, frame: CGRect(origin: CGPoint(x: bandMinX + floor((bandWidth - indicatorSize.width) / 2.0), y: insets.top + floor((size.height - insets.top - insets.bottom - indicatorSize.height - 50.0) / 2.0)), size: indicatorSize))
+        let wavySize = CGSize(width: 72.0, height: 12.0)
+        transition.updateFrame(node: self.wavyIndicator, frame: CGRect(origin: CGPoint(x: bandMinX + floor((bandWidth - wavySize.width) / 2.0), y: insets.top + floor((size.height - insets.top - insets.bottom - wavySize.height - 50.0) / 2.0)), size: wavySize))
         
         let animationSpacing: CGFloat = 24.0
         let descriptionSpacing: CGFloat = 8.0

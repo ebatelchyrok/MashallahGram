@@ -3,6 +3,7 @@ import Display
 import UIKit
 import AsyncDisplayKit
 import TelegramPresentationData
+import MashallahM3
 
 private let textFont = Font.regular(14.0)
 private let selectedTextFont = Font.semibold(14.0)
@@ -18,13 +19,16 @@ public final class SegmentedControlTheme: Equatable {
     public let shadowColor: UIColor
     public let textColor: UIColor
     public let dividerColor: UIColor
+    /// M3 pressed state layer for segments (nil = stock alpha dim).
+    public let pressOverlayColor: UIColor?
     
-    public init(backgroundColor: UIColor, foregroundColor: UIColor, shadowColor: UIColor, textColor: UIColor, dividerColor: UIColor) {
+    public init(backgroundColor: UIColor, foregroundColor: UIColor, shadowColor: UIColor, textColor: UIColor, dividerColor: UIColor, pressOverlayColor: UIColor? = nil) {
         self.backgroundColor = backgroundColor
         self.foregroundColor = foregroundColor
         self.shadowColor = shadowColor
         self.textColor = textColor
         self.dividerColor = dividerColor
+        self.pressOverlayColor = pressOverlayColor
     }
     
     public static func ==(lhs: SegmentedControlTheme, rhs: SegmentedControlTheme) -> Bool {
@@ -43,13 +47,42 @@ public final class SegmentedControlTheme: Equatable {
         if lhs.dividerColor != rhs.dividerColor {
             return false
         }
+        if lhs.pressOverlayColor != rhs.pressOverlayColor {
+            return false
+        }
         return true
     }
 }
 
 public extension SegmentedControlTheme {
     convenience init(theme: PresentationTheme) {
-        self.init(backgroundColor: theme.rootController.navigationBar.segmentedBackgroundColor, foregroundColor: theme.rootController.navigationBar.segmentedForegroundColor, shadowColor: .black, textColor: theme.rootController.navigationBar.segmentedTextColor, dividerColor: theme.rootController.navigationBar.segmentedDividerColor)
+        if theme.m3Active {
+            // M3 segmented buttons: the track is the surface-container role,
+            // the selected segment a container tone, text the on-surface role,
+            // dividers outlineVariant. fills = [primaryContainer,
+            // secondaryContainer, ...] (M3RecolorInputs), so the selection is
+            // never the track color — even single-fill bubbles fall back to a
+            // distinct container tone. Text contrast holds by tone
+            // construction (on-surface 10 on 90+ light / 90 on <=30 dark).
+            let fills = theme.chat.message.outgoing.bubble.withWallpaper.fill
+            var selectedFill = fills.count > 1 ? fills[1] : (fills.first ?? theme.list.itemCheckColors.fillColor)
+            // The selection must read as a container tone against the track:
+            // on neutral palettes the fills may coincide with it, so fall
+            // back to the accent-derived check fill (never the track color).
+            if selectedFill.isEqual(theme.rootController.navigationSearchBar.inputFillColor) {
+                selectedFill = theme.list.itemCheckColors.fillColor
+            }
+            self.init(
+                backgroundColor: theme.rootController.navigationSearchBar.inputFillColor,
+                foregroundColor: selectedFill,
+                shadowColor: .clear,
+                textColor: theme.rootController.navigationSearchBar.inputTextColor,
+                dividerColor: theme.list.itemBlocksSeparatorColor,
+                pressOverlayColor: theme.list.itemPrimaryTextColor.withAlphaComponent(CGFloat(MashallahM3.M3StateLayer.pressed))
+            )
+        } else {
+            self.init(backgroundColor: theme.rootController.navigationBar.segmentedBackgroundColor, foregroundColor: theme.rootController.navigationBar.segmentedForegroundColor, shadowColor: .black, textColor: theme.rootController.navigationBar.segmentedTextColor, dividerColor: theme.rootController.navigationBar.segmentedDividerColor)
+        }
     }
 }
 
@@ -114,6 +147,7 @@ public final class SegmentedControlNode: ASDisplayNode, ASGestureRecognizerDeleg
                 itemNode.contentEdgeInsets = UIEdgeInsets(top: 0.0, left: 8.0, bottom: 0.0, right: 8.0)
                 itemNode.titleNode.maximumNumberOfLines = 1
                 itemNode.titleNode.truncationMode = .byTruncatingTail
+                itemNode.m3PressOverlayColor = self.theme.pressOverlayColor
                 itemNode.setTitle(item.title, with: textFont, with: self.theme.textColor, for: .normal)
                 itemNode.setTitle(item.title, with: selectedTextFont, with: self.theme.textColor, for: .selected)
                 itemNode.setTitle(item.title, with: selectedTextFont, with: self.theme.textColor, for: [.selected, .highlighted])
@@ -191,6 +225,7 @@ public final class SegmentedControlNode: ASDisplayNode, ASGestureRecognizerDeleg
             itemNode.titleNode.truncationMode = .byTruncatingTail
             itemNode.accessibilityLabel = item.title
             itemNode.accessibilityTraits = [.button]
+            itemNode.m3PressOverlayColor = theme.pressOverlayColor
             itemNode.setTitle(item.title, with: textFont, with: theme.textColor, for: .normal)
             itemNode.setTitle(item.title, with: selectedTextFont, with: theme.textColor, for: .selected)
             itemNode.setTitle(item.title, with: selectedTextFont, with: theme.textColor, for: [.selected, .highlighted])
@@ -254,10 +289,18 @@ public final class SegmentedControlNode: ASDisplayNode, ASGestureRecognizerDeleg
                             strongSelf.updateButtonsHighlights(highlightedIndex: highlighted ? i : nil, gestureSelectedIndex: strongSelf.gestureSelectedIndex)
                         }
                     } else if highlighted {
-                        transition.updateAlpha(node: itemNode, alpha: 0.4)
+                        if strongSelf.theme.pressOverlayColor != nil {
+                            itemNode.setM3PressOverlayVisible(true)
+                        } else {
+                            transition.updateAlpha(node: itemNode, alpha: 0.4)
+                        }
                     }
                     if !highlighted {
-                        transition.updateAlpha(node: itemNode, alpha: 1.0)
+                        if strongSelf.theme.pressOverlayColor != nil {
+                            itemNode.setM3PressOverlayVisible(false)
+                        } else {
+                            transition.updateAlpha(node: itemNode, alpha: 1.0)
+                        }
                     }
                 }
             }
@@ -327,6 +370,7 @@ public final class SegmentedControlNode: ASDisplayNode, ASGestureRecognizerDeleg
         self.selectionNode.image = generateSelectionImage(theme: self.theme, cornerRadius: self.cornerRadius)
         
         for itemNode in self.itemNodes {
+            itemNode.m3PressOverlayColor = self.theme.pressOverlayColor
             if let title = itemNode.attributedTitle(for: .normal)?.string {
                 itemNode.setTitle(title, with: textFont, with: self.theme.textColor, for: .normal)
                 itemNode.setTitle(title, with: selectedTextFont, with: self.theme.textColor, for: .selected)

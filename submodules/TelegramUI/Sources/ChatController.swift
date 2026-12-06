@@ -6736,15 +6736,19 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         }
         |> distinctUntilChanged
         
-        let themeSettings = context.sharedContext.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.presentationThemeSettings])
-        |> map { sharedData -> PresentationThemeSettings in
+        // SAM-54: the chat's look also needs the M3 override (fresh stock
+        // themes built in `resolveChatLook` are recoloured with it), so the
+        // experimental settings ride along with the theme settings here.
+        let themeSettingsAndM3 = context.sharedContext.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.presentationThemeSettings, ApplicationSpecificSharedDataKeys.experimentalUISettings])
+        |> map { sharedData in
             let themeSettings: PresentationThemeSettings
             if let current = sharedData.entries[ApplicationSpecificSharedDataKeys.presentationThemeSettings]?.get(PresentationThemeSettings.self) {
                 themeSettings = current
             } else {
                 themeSettings = PresentationThemeSettings.defaultSettings
             }
-            return themeSettings
+            let experimentalUISettings: ExperimentalUISettings = sharedData.entries[ApplicationSpecificSharedDataKeys.experimentalUISettings]?.get(ExperimentalUISettings.self) ?? ExperimentalUISettings.defaultSettings
+            return (themeSettings, m3OverrideFromExperimentalSettings(experimentalUISettings))
         }
         
         let accountManager = context.sharedContext.accountManager
@@ -6761,13 +6765,14 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         self.presentationDataDisposable = combineLatest(
             queue: Queue.mainQueue(),
             context.sharedContext.presentationData,
-            themeSettings,
+            themeSettingsAndM3,
             context.engine.themes.getChatThemes(accountManager: accountManager, onlyCached: true),
             chatTheme,
             self.chatThemeAndDarkAppearancePreviewPromise.get(),
             chatWallpaper,
             externalLook
-        ).startStrict(next: { [weak self] presentationData, themeSettings, chatThemes, chatTheme, chatThemeAndDarkAppearance, chatWallpaper, externalLook in
+        ).startStrict(next: { [weak self] presentationData, themeSettingsAndM3, chatThemes, chatTheme, chatThemeAndDarkAppearance, chatWallpaper, externalLook in
+            let (themeSettings, m3) = themeSettingsAndM3
             if let strongSelf = self {
                 let (chatThemePreview, darkAppearancePreview) = chatThemeAndDarkAppearance
 
@@ -6788,7 +6793,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     isAccountPeer: strongSelf.chatLocation.peerId == strongSelf.context.account.peerId,
                     forcesBubbleFreeMode: strongSelf.forcesBubbleFreeMode,
                     forcedTheme: strongSelf.forcedTheme,
-                    forcedWallpaper: strongSelf.forcedWallpaper
+                    forcedWallpaper: strongSelf.forcedWallpaper,
+                    m3: m3
                 ), resources: ChatLookThemeResources(mediaBox: accountManager.mediaBox), cache: chatLookCache)
                 let chatTheme = resolution.chatTheme
                 let useDarkAppearance = resolution.useDarkAppearance

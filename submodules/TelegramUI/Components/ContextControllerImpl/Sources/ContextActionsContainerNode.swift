@@ -86,7 +86,7 @@ private final class InnerActionsContainerNode: ASDisplayNode {
         
         self.containerNode = ASDisplayNode()
         self.containerNode.clipsToBounds = true
-        self.containerNode.cornerRadius = 14.0
+        self.containerNode.cornerRadius = presentationData.theme.contextMenu.containerCornerRadius
         self.containerNode.backgroundColor = presentationData.theme.contextMenu.backgroundColor
 
         var requestUpdateAction: ((AnyHashable, ContextMenuActionItem) -> Void)?
@@ -305,6 +305,7 @@ private final class InnerActionsContainerNode: ASDisplayNode {
         }
         
         self.containerNode.backgroundColor = presentationData.theme.contextMenu.backgroundColor
+        self.containerNode.cornerRadius = presentationData.theme.contextMenu.containerCornerRadius
     }
     
     func actionNode(at point: CGPoint) -> ContextActionNodeProtocol? {

@@ -1575,12 +1575,15 @@ final class ProfileScreenComponent: Component {
                 let bandMaxY = max(layout.buttonFrames.map(\.maxY).max() ?? bandMinY, layout.buttonLabelCenterY + ProfileActionButtonsView.labelHeight / 2.0)
                 let buttonsBand = CGRect(x: 0.0, y: bandMinY, width: availableSize.width, height: layout.buttonFrames.isEmpty ? 0.0 : bandMaxY - bandMinY)
                 transition.setFrame(view: self.buttonsView, frame: buttonsBand)
+                // SAM-54: the primary action is the M3 hero FAB (menu on long
+                // press); the rest stay glass. Stock = all glass.
+                let profileM3Hero: (container: UIColor, content: UIColor)? = theme.m3Active ? (m3FabContainerColor(theme: theme), theme.chat.message.outgoing.primaryTextColor) : nil
                 self.buttonsView.update(kinds: snapshot.buttons, frames: layout.buttonFrames.map { $0.offsetBy(dx: 0.0, dy: -bandMinY) }, columnWidth: layout.buttonColumnWidth, labelCenterY: layout.buttonLabelCenterY - bandMinY, ink: ink, tint: { frame in
                     guard let gradient else {
                         return nil
                     }
                     return UIColor(gradient.color(atY: bandMinY + frame.midY), alpha: 0.55)
-                }, isDark: theme.overallDarkAppearance, strings: environment.strings, size: buttonsBand.size, transition: transition)
+                }, isDark: theme.overallDarkAppearance, strings: environment.strings, size: buttonsBand.size, transition: transition, m3Hero: profileM3Hero)
                 // The header's colours over a standard page: down to a blurred edge behind the first card (the leading
                 // cards come first, then the info card; without either, where the section stack's first card goes).
                 let firstCardMinY = layout.leadingCardFrames.first?.minY ?? layout.cardFrame?.minY ?? layout.buttonFrames.first.map { $0.minY + ProfileHeaderMetrics.cardBelowButtonsTop } ?? layout.contentBottom

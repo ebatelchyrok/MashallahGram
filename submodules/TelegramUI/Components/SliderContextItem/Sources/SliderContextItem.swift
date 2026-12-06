@@ -50,7 +50,15 @@ private final class SliderContextItemNode: ASDisplayNode, ContextMenuCustomNode,
     var suppressAnimation = false
     var value: CGFloat = 1.0 {
         didSet {
-            self.updateValue(transition: self.suppressAnimation ? .immediate :.animated(duration: 0.2, curve: .spring))
+            // M3: the knob rides the expressive emphasized motion;
+            // stock keeps its spring.
+            if self.suppressAnimation {
+                self.updateValue(transition: .immediate)
+            } else if self.presentationData.theme.m3Active {
+                self.updateValue(transition: m3ComponentTransition())
+            } else {
+                self.updateValue(transition: .animated(duration: 0.2, curve: .spring))
+            }
         }
     }
     
@@ -83,7 +91,7 @@ private final class SliderContextItemNode: ASDisplayNode, ContextMenuCustomNode,
         self.foregroundNode = ASDisplayNode()
         self.foregroundNode.clipsToBounds = true
         self.foregroundNode.isAccessibilityElement = false
-        self.foregroundNode.backgroundColor = UIColor(rgb: 0xffffff)
+        self.foregroundNode.backgroundColor = presentationData.theme.m3Active ? presentationData.theme.list.itemCheckColors.fillColor : UIColor(rgb: 0xffffff)
         self.foregroundNode.isUserInteractionEnabled = false
         
         self.foregroundTextNode = ImmediateAnimatedCountLabelNode()
@@ -116,7 +124,8 @@ private final class SliderContextItemNode: ASDisplayNode, ContextMenuCustomNode,
         
         let dimBackgroundTextColor = self.vibrancyEffectView != nil ? UIColor(white: 0.0, alpha: 0.15) : .clear
         let backgroundTextColor = self.vibrancyEffectView != nil ? UIColor(white: 1.0, alpha: 0.7) : self.presentationData.theme.contextMenu.secondaryColor
-        let foregroundTextColor = UIColor.black
+        // M3 slider: on-fill ink is the on-accent tone, not hardcoded black.
+        let foregroundTextColor: UIColor = self.presentationData.theme.m3Active ? self.presentationData.theme.list.itemCheckColors.foregroundColor : UIColor.black
         
         var dimBackgroundSegments: [AnimatedCountLabelNode.Segment] = []
         var backgroundSegments: [AnimatedCountLabelNode.Segment] = []
@@ -187,12 +196,16 @@ private final class SliderContextItemNode: ASDisplayNode, ContextMenuCustomNode,
         transition.updateSublayerTransformOffset(layer: self.foregroundNode.layer, offset: CGPoint(x: 0.0, y: -foregroundOffset))
         
         transition.updateCornerRadius(node: self.foregroundNode, cornerRadius: min(20.0, foregroundFrame.width * 0.5))
+        // Live M3 toggle repaints the fill (init alone left it stale) on the
+        // same transition as the knob, so the color never jumps ahead of it.
+        transition.updateBackgroundColor(node: self.foregroundNode, color: self.presentationData.theme.m3Active ? self.presentationData.theme.list.itemCheckColors.fillColor : UIColor(rgb: 0xffffff))
         
         let stringValue = String(format: "%.1fx", self.value)
         
         let dimBackgroundTextColor = self.vibrancyEffectView != nil ? UIColor(white: 0.0, alpha: 0.15) : .clear
         let backgroundTextColor = self.vibrancyEffectView != nil ? UIColor(white: 1.0, alpha: 0.7) : self.presentationData.theme.contextMenu.secondaryColor
-        let foregroundTextColor = UIColor.black
+        // M3 slider: on-fill ink is the on-accent tone, not hardcoded black.
+        let foregroundTextColor: UIColor = self.presentationData.theme.m3Active ? self.presentationData.theme.list.itemCheckColors.foregroundColor : UIColor.black
         
         var dimBackgroundSegments: [AnimatedCountLabelNode.Segment] = []
         var backgroundSegments: [AnimatedCountLabelNode.Segment] = []

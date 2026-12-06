@@ -180,6 +180,12 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
     private var effectBadgeView: EffectBadgeView?
     
     public var sendButtonLongPressed: ((ASDisplayNode, ContextGesture) -> Void)?
+    /// M3 split container: a divider + chevron at the capsule's trailing
+    /// edge, marking the long-press variants menu (schedule/silent).
+    /// Stock capsules stay whole.
+    private var splitDividerView: UIView?
+    private var splitChevronView: UIImageView?
+    private var splitChevronImage: UIImage?
     
     private var gestureRecognizer: ContextGesture?
     // From the long press opening the send menu until the finger lifts, the button stays pressed in, although the
@@ -602,6 +608,54 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
         } else {
             transition.updateTintColor(view: self.sendButtonBackgroundView, color: self.customSendColor ?? interfaceState.theme.chat.inputPanel.panelControlAccentColor)
         }
+
+        // M3 split container: shown where the long-press variants menu is
+        // available (tap still sends now). The glyph stays centered; the
+        // divider + chevron take the trailing ~10 pt the centered glyph
+        // leaves free, so no layout moves.
+        let splitVisible = interfaceState.theme.m3Active && self.sendButtonLongPressEnabled && starsAmount == nil && !self.isSendDisabled
+        let dividerView: UIView
+        if let current = self.splitDividerView {
+            dividerView = current
+        } else {
+            dividerView = UIView()
+            dividerView.isUserInteractionEnabled = false
+            self.splitDividerView = dividerView
+            self.sendContainerNode.view.insertSubview(dividerView, aboveSubview: self.sendButtonBackgroundView)
+        }
+        let chevronView: UIImageView
+        if let current = self.splitChevronView {
+            chevronView = current
+        } else {
+            chevronView = UIImageView()
+            chevronView.isUserInteractionEnabled = false
+            chevronView.contentMode = .center
+            self.splitChevronView = chevronView
+            self.sendContainerNode.view.insertSubview(chevronView, aboveSubview: self.sendButtonBackgroundView)
+        }
+        if self.splitChevronImage == nil {
+            self.splitChevronImage = generateImage(CGSize(width: 8.0, height: 8.0), rotatedContext: { size, context in
+                context.clear(CGRect(origin: CGPoint(), size: size))
+                context.setStrokeColor(UIColor.white.cgColor)
+                context.setLineWidth(1.5)
+                context.setLineCap(.round)
+                context.move(to: CGPoint(x: 1.5, y: 2.5))
+                context.addLine(to: CGPoint(x: 4.0, y: 5.5))
+                context.addLine(to: CGPoint(x: 6.5, y: 2.5))
+                context.strokePath()
+            })?.withRenderingMode(.alwaysTemplate)
+        }
+        dividerView.backgroundColor = interfaceState.theme.chat.inputPanel.panelSeparatorColor
+        chevronView.image = self.splitChevronImage
+        chevronView.tintColor = interfaceState.theme.chat.inputPanel.actionControlForegroundColor
+        let splitAlpha: CGFloat = splitVisible ? 1.0 : 0.0
+        if abs(dividerView.alpha - splitAlpha) > 0.01 {
+            transition.updateAlpha(layer: dividerView.layer, alpha: splitAlpha)
+            transition.updateAlpha(layer: chevronView.layer, alpha: splitAlpha)
+        }
+        let dividerHeight: CGFloat = min(16.0, sendButtonBackgroundFrame.height - 12.0)
+        transition.updateFrame(view: dividerView, frame: CGRect(x: sendButtonBackgroundFrame.maxX - 10.0, y: sendButtonBackgroundFrame.midY - dividerHeight / 2.0, width: 1.0, height: dividerHeight))
+        transition.updateFrame(view: chevronView, frame: CGRect(x: sendButtonBackgroundFrame.maxX - 8.0, y: sendButtonBackgroundFrame.midY - 4.0, width: 8.0, height: 8.0))
         
         if self.usesSendButtonGlass(interfaceState: interfaceState) {
             let glassContainer: GlassBackgroundContainerView
