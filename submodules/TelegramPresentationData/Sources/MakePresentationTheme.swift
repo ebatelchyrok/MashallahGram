@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import Display
 import Postbox
 import TelegramUIPreferences
 import TelegramCore
@@ -241,11 +242,19 @@ private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: Masha
     // M3 chrome: quiet hairlines everywhere; search bar = surfaceContainerHigh
     // (spec container role); input field = surfaceContainerHighest (spec filled
     // text field). Stock alphas kept (input field 0.95 dark / 0.8 light).
+    // M3 search bar roles: field container = surfaceContainerHigh (the pill
+    // reads inputFillColor — SearchBarNode.swift:1154), text = onSurface,
+    // supporting text/icons = onSurfaceVariant.
     let rootController = theme.rootController.withUpdated(
         tabBar: theme.rootController.tabBar.withUpdated(separatorColor: separator),
         navigationBar: theme.rootController.navigationBar.withUpdated(separatorColor: separator),
         navigationSearchBar: theme.rootController.navigationSearchBar.withUpdated(
             backgroundColor: UIColor(argb: scheme.surfaceContainerHigh),
+            inputFillColor: UIColor(argb: scheme.surfaceContainerHigh),
+            inputTextColor: UIColor(argb: scheme.onSurface),
+            inputPlaceholderTextColor: UIColor(argb: scheme.onSurfaceVariant),
+            inputIconColor: UIColor(argb: scheme.onSurfaceVariant),
+            inputClearButtonColor: UIColor(argb: scheme.onSurfaceVariant),
             separatorColor: separator
         )
     )
@@ -261,15 +270,26 @@ private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: Masha
     // Sheet/menu containers = surfaceContainer (dialog shares the sheet field —
     // one rung below its spec role, see checklist). Stock translucency is kept
     // (0.8 sheets, 0.78 menus, both themes).
+    // M3 pressed state layer (spec: on-surface at 10% over the container).
+    // Overlay-pattern fields keep their translucent structure (ContextActionNode
+    // animates the overlay node alpha; ActionSheetButtonItem swaps the bg);
+    // the opaque sheet highlight is pre-composited over the container.
+    // List/chatList flat fills stay stock: their light cells are not M3
+    // containers (see checklist).
     let container = UIColor(argb: scheme.surfaceContainer)
+    let pressedAlpha = CGFloat(MashallahM3.M3StateLayer.pressed)
+    let pressedOverlay = UIColor(argb: scheme.onSurface).withAlphaComponent(pressedAlpha)
     let actionSheet = theme.actionSheet.withUpdated(
         opaqueItemBackgroundColor: container,
-        itemBackgroundColor: container.withAlphaComponent(0.8)
+        itemBackgroundColor: container.withAlphaComponent(0.8),
+        opaqueItemHighlightedBackgroundColor: UIColor(argb: scheme.onSurface).blitOver(container, alpha: pressedAlpha),
+        itemHighlightedBackgroundColor: pressedOverlay
     )
     let contextMenu = theme.contextMenu.withUpdated(
-        backgroundColor: container.withAlphaComponent(0.78)
+        backgroundColor: container.withAlphaComponent(0.78),
+        containerCornerRadius: CGFloat(MashallahM3.M3Shape.extraSmall),
+        itemHighlightedBackgroundColor: pressedOverlay
     )
-    contextMenu.containerCornerRadius = CGFloat(MashallahM3.M3Shape.extraSmall)
     if dark {
         list = list.withUpdated(
             modalBlocksBackgroundColor: UIColor(argb: scheme.surfaceContainerLow),
@@ -290,8 +310,10 @@ private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: Masha
         )
         chat = chat.withUpdated(message: message)
     }
-    let result = PresentationTheme(name: theme.name, index: theme.index, referenceTheme: theme.referenceTheme, overallDarkAppearance: theme.overallDarkAppearance, intro: theme.intro, passcode: theme.passcode, rootController: rootController, list: list, chatList: chatList, chat: chat, actionSheet: actionSheet, contextMenu: contextMenu, inAppNotification: theme.inAppNotification, chart: theme.chart, preview: theme.preview)
-    result.m3Active = true
+    let result = PresentationTheme(name: theme.name, index: theme.index, referenceTheme: theme.referenceTheme, overallDarkAppearance: theme.overallDarkAppearance, intro: theme.intro, passcode: theme.passcode, rootController: rootController, list: list, chatList: chatList, chat: chat, actionSheet: actionSheet, contextMenu: contextMenu, inAppNotification: theme.inAppNotification, chart: theme.chart, preview: theme.preview, m3Active: true)
+    // Full-init rebuild drops post-hoc flags: carry them like DefaultAccentPresentationData does.
+    result.forceSync = theme.forceSync
+    result.starGift = theme.starGift
     return result
 }
 

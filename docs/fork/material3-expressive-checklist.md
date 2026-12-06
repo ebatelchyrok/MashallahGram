@@ -19,7 +19,9 @@
 - [x] Гейт компонентов: `PresentationTheme.m3Active` (default false, ставит
   только `applyMashallahM3`). `withUpdated`-копии и `withModalBlocksBackground`
   флаг наследуют (цвета M3-запечены — иначе shape-гейты отваливались бы
-  в производных темах).
+  в производных темах). Флаг и радиус меню — `let` через init
+  (пост-присваиваний нет, `withUpdated` радиус сохраняет);
+  `applyMashallahM3Surfaces` переносит `forceSync`/`starGift`.
 - [x] Bubbleless-путь (`makeBubblelessPresentationTheme` → оба вызова
   `bubblelessPresentationData`) прокидывает `m3:`; `ChatLook`-превью кастомных
   тем оставлены без M3 осознанно.
@@ -55,18 +57,19 @@
 | FAB списка чатов (`ChatListUI/.../ChatListController.swift:442` nav-кнопка → `composePressed()` :4793) | FAB medium 48, контейнер primaryContainer, форма 16; новый overlay-узел — только с симулятором | [ ] |
 | Sheets (`ActionSheetController` → GroupNode) | shape extraLarge 28 + контейнер `surfaceContainer` (alpha 0.8 stock сохранена; `opaqueItemBackgroundColor` тоже, он фон sheet-экранов) | [x] |
 | Диалоги (`AlertController` → containerNode) | shape extraLarge 28; цвет делит поле sheets (`surfaceContainer`) — на рунг ниже spec-роли `surfaceContainerHigh`, см. отступление 7 | [x] |
-| Press/ripple (`HighlightableButton:16`, ячейки списков) | state-layer pressed 0.10 вместо alpha 0.4 | [ ] |
+| Press/ripple: меню/шиты/диалоги (overlay-паттерн) | state-layer pressed 0.10 over container (`M3StateLayer.pressed`); alert-дивидеры → `outlineVariant` | [x] |
+| Press/ripple: ячейки списков, `HighlightableButton:16` | state-layer pressed 0.10 вместо alpha 0.4; нужен per-owner проброс темы + симулятор | [ ] |
 | Motion в компонентах | `M3MotionDuration`/`M3Easing`/`M3Spring`, hero-переходы | [ ] |
-| Список чатов, поиск (`SearchBarNode`, pill) | search bar: контейнер → `surfaceContainerHigh` (spec-роль), сепараторы хрома (таб/nav/поиск) → `outlineVariant`; M3 navigation bar (индикатор, поведение) — нужен симулятор | [ ] |
+| Список чатов, поиск (`SearchBarNode`, pill) | pill читает `inputFill` (`SearchBarNode.swift:1154`): fill → `surfaceContainerHigh`, текст → `onSurface`, плейсхолдер/иконки → `onSurfaceVariant` (spec-роли search bar); сепараторы хрома → `outlineVariant`; M3 navigation bar (индикатор, поведение) — нужен симулятор | [ ] |
 | Экран чата: бабблы (`ChatMessageBubbleItemNode`) | container-роли: исходящие через `M3RecolorInputs`, входящие → `surfaceContainerHigh` (dark, alpha 0.9 stock сохранена); форма stock осознанно (M3 бабблы чата не задаёт); скролл не тронут (только значения темы) | [x] |
 | Панель ввода (`ChatTextInputPanelNode`) | поле → `surfaceContainerHighest` (spec filled text field, alpha stock 0.95/0.8), сепараторы → `outlineVariant`; icon buttons/shape morphing — нужен симулятор | [ ] |
-| Медиавьюер (`GalleryController`) | expressive app bar, scrim только как media-overlay | [ ] |
-| Настройки и подразделы (`SettingsRows`, 12 секций) | list (сепараторы → `outlineVariant`), switch готов; slider/segmented — нужен симулятор | [ ] |
-| Профиль/контакты, поиск | list (сепараторы → `outlineVariant`), FAB-меню где применимо — follow-up | [ ] |
+| Медиавьюер (`GalleryController`) | хром берёт `PresentationData` (перекрашивается сидом без правок); expressive app bar (новый элемент), scrim только как media-overlay — нужен симулятор | [ ] |
+| Настройки и подразделы (`SettingsRows`, 12 секций) | list (сепараторы → `outlineVariant`), switch готов (цвета `itemSwitchColors` через деривацию) | [x] |
+| Профиль/контакты, поиск | plain-путь — база темы (`profilePanePresentationData` возвращает base; сепараторы → `outlineVariant`); colored-путь — peer-цвета поверх `base.list`; FAB-меню где применимо — follow-up | [ ] |
 | Контекстные меню (`ContextActionsContainerNode`) | shape extraSmall 4 + контейнер `surfaceContainer` (alpha 0.78 stock сохранена) | [x] |
 | Split button, button groups | новые компоненты, владельцы не определены — follow-up | [ ] |
-| Индикаторы загрузки | loading indicator, wavy progress | [ ] |
-| Пустые состояния | empty states, следующий шаг вместо иллюстрации | [ ] |
+| Индикаторы загрузки | stock-индикаторы берут accent из темы и перекрашиваются сидом (`ChatListController.swift:7141` `foregroundColor: itemAccentColor`); wavy progress — новый компонент, follow-up | [ ] |
+| Пустые состояния | тексты — цвета темы (перекрашиваются сидом); M3-композиция (иллюстрация + headline/body/action) — поскриновые решения, нужен симулятор | [ ] |
 | Свитчи (`SwitchNode` = нативный UISwitch) | pill-геометрия платформы + цвета `itemSwitchColors` через деривацию; точные метрики M3 — отступление 4 | [x] |
 | Слайдеры/segmented | кастомная геометрия, вслепую не менять — нужен симулятор | [ ] |
 
@@ -92,3 +95,9 @@
    точные контейнерные роли спеки (search bar / filled text field); фоны
    нав-/таб-баров не тронуты (общий blur-источник, решается только с визуальной
    проверкой).
+9. Press/ripple покрыт только для overlay-паттерна (меню/шиты/диалоги):
+   on-surface 10% поверх `surfaceContainer`; alert-дивидеры — `outlineVariant`
+   (highlight-поле им больше не делится). Плоские fills списков/чат-листа и
+   `HighlightableButton` оставлены stock — их светлые ячейки не M3-контейнеры,
+   вслепую не менять. Текст/иконки поиска — `onSurface`/`onSurfaceVariant`
+   по спеке search bar.
