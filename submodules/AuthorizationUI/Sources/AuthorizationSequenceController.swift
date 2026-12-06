@@ -28,6 +28,31 @@ import AVFoundation
 
 private var ObjCKey_Delegate: Int?
 
+// SAM-53: явный текст сырой ошибки auth.sendCode/resendCode для лога устройства.
+// Исчерпывающий switch без default: рефакторинг enum сломает сборку, а не лог.
+private func sam53AuthCodeErrorLog(_ error: AuthorizationCodeRequestError, operation: String) -> String {
+    switch error {
+    case .invalidPhoneNumber:
+        return "[SAM-53] \(operation) error=PHONE_NUMBER_INVALID"
+    case let .limitExceeded(info):
+        return "[SAM-53] \(operation) raw error code=\(info.0) description=\(info.1)"
+    case let .generic(info):
+        if let info {
+            return "[SAM-53] \(operation) raw error code=\(info.0) description=\(info.1)"
+        } else {
+            return "[SAM-53] \(operation) error=generic-no-info"
+        }
+    case .phoneLimitExceeded:
+        return "[SAM-53] \(operation) error=PHONE_NUMBER_FLOOD"
+    case .phoneBanned:
+        return "[SAM-53] \(operation) error=PHONE_NUMBER_BANNED"
+    case .timeout:
+        return "[SAM-53] \(operation) error=timeout"
+    case .appOutdated:
+        return "[SAM-53] \(operation) error=UPDATE_APP_TO_LOGIN"
+    }
+}
+
 private enum InnerState: Equatable {
     case state(UnauthorizedAccountStateContents)
     case authorized
@@ -200,10 +225,10 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                 guard let self else {
                     return
                 }
-                guard controller?.inProgress == false else {
+                guard let controller, !controller.inProgress else {
                     return
                 }
-                controller?.inProgress = true
+                controller.inProgress = true
                 
                 let disableAuthTokens = self.sharedContext.immediateExperimentalUISettings.disableReloginTokens
                 let authorizationPushConfiguration = self.sharedContext.authorizationPushConfiguration
@@ -221,7 +246,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                             if let strongSelf = self {
                                 switch result {
                                 case let .sentCode(account):
-                                    controller?.inProgress = false
+                                    controller.inProgress = false
                                     strongSelf.account = account
                                     strongSelf.inAppPurchaseManager = InAppPurchaseManager(engine: .unauthorized(strongSelf.engine))
                                 case .loggedIn:
@@ -231,19 +256,14 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                         }, error: { error in
                             if let strongSelf = self, let controller = controller {
                                 controller.inProgress = false
-                                // SAM-53: сырая ошибка в лог устройства — видно и без скриншота алерта.
-                                NSLog("%@", "[SAM-53] auth.sendCode raw error: \(error)")
-                                
+                                // SAM-53: сырая ошибка в лог устройства — явные code/description, диагноз для device-прогона.
+                                NSLog("%@", sam53AuthCodeErrorLog(error, operation: "auth.sendCode"))
+
                                 let text: String
                                 var actions: [TextAlertAction] = []
                                 switch error {
-                                    case let .limitExceeded(info):
-                                        // SAM-53: сырой код/текст сервера в алерте — диагноз виден на скриншоте.
-                                        var floodText = strongSelf.presentationData.strings.Login_CodeFloodError
-                                        if let (code, description) = info {
-                                            floodText += "\n[\(code): \(description)]"
-                                        }
-                                        text = floodText
+                                    case .limitExceeded:
+                                        text = strongSelf.presentationData.strings.Login_CodeFloodError
                                         actions.append(TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {}))
                                     case .invalidPhoneNumber:
                                         text = strongSelf.presentationData.strings.Login_InvalidPhoneError
@@ -691,30 +711,25 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                         AuthorizationSequenceController.presentDidNotGetCodeUI(sharedContext: strongSelf.sharedContext, controller: controller, presentationData: strongSelf.presentationData, phoneNumber: number, mnc: mnc)
                     }
                 } else {
-                    guard controller?.inProgress == false else {
+                    guard let controller, !controller.inProgress else {
                         return
                     }
-                    controller?.inProgress = true
+                    controller.inProgress = true
                     strongSelf.actionDisposable.set((resendAuthorizationCode(accountManager: strongSelf.sharedContext.accountManager, account: strongSelf.account, apiId: strongSelf.apiId, apiHash: strongSelf.apiHash, firebaseSecretStream: strongSelf.sharedContext.firebaseSecretStream)
                     |> deliverOnMainQueue).startStrict(next: { result in
-                        controller?.inProgress = false
+                        controller.inProgress = false
                     }, error: { error in
                         if let strongSelf = self, let controller = controller {
                             controller.inProgress = false
-                            // SAM-53: сырая ошибка в лог устройства — видно и без скриншота алерта.
-                            NSLog("%@", "[SAM-53] auth.resendCode raw error: \(error)")
+                            // SAM-53: сырая ошибка в лог устройства — явные code/description, диагноз для device-прогона.
+                            NSLog("%@", sam53AuthCodeErrorLog(error, operation: "auth.resendCode"))
 
                             var actions: [TextAlertAction] = [TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {})]
-                            
+
                             let text: String
                             switch error {
-                                case let .limitExceeded(info):
-                                    // SAM-53: сырой код/текст сервера в алерте — диагноз виден на скриншоте.
-                                    var floodText = strongSelf.presentationData.strings.Login_CodeFloodError
-                                    if let (code, description) = info {
-                                        floodText += "\n[\(code): \(description)]"
-                                    }
-                                    text = floodText
+                                case .limitExceeded:
+                                    text = strongSelf.presentationData.strings.Login_CodeFloodError
                                 case .invalidPhoneNumber:
                                     text = strongSelf.presentationData.strings.Login_InvalidPhoneError
                                 case .phoneLimitExceeded:

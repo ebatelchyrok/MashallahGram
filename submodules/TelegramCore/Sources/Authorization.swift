@@ -7,7 +7,7 @@ import MtProtoKit
 
 public enum AuthorizationCodeRequestError {
     case invalidPhoneNumber
-    case limitExceeded(info: (Int, String)?)
+    case limitExceeded(info: (Int, String))
     case generic(info: (Int, String)?)
     case phoneLimitExceeded
     case phoneBanned
