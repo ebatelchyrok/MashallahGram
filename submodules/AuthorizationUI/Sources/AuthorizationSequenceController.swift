@@ -237,8 +237,13 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                                 let text: String
                                 var actions: [TextAlertAction] = []
                                 switch error {
-                                    case .limitExceeded:
-                                        text = strongSelf.presentationData.strings.Login_CodeFloodError
+                                    case let .limitExceeded(info):
+                                        // SAM-53: сырой код/текст сервера в алерте — диагноз виден на скриншоте.
+                                        var floodText = strongSelf.presentationData.strings.Login_CodeFloodError
+                                        if let (code, description) = info {
+                                            floodText += "\n[\(code): \(description)]"
+                                        }
+                                        text = floodText
                                         actions.append(TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {}))
                                     case .invalidPhoneNumber:
                                         text = strongSelf.presentationData.strings.Login_InvalidPhoneError
@@ -686,6 +691,9 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                         AuthorizationSequenceController.presentDidNotGetCodeUI(sharedContext: strongSelf.sharedContext, controller: controller, presentationData: strongSelf.presentationData, phoneNumber: number, mnc: mnc)
                     }
                 } else {
+                    guard controller?.inProgress == false else {
+                        return
+                    }
                     controller?.inProgress = true
                     strongSelf.actionDisposable.set((resendAuthorizationCode(accountManager: strongSelf.sharedContext.accountManager, account: strongSelf.account, apiId: strongSelf.apiId, apiHash: strongSelf.apiHash, firebaseSecretStream: strongSelf.sharedContext.firebaseSecretStream)
                     |> deliverOnMainQueue).startStrict(next: { result in
@@ -700,8 +708,13 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                             
                             let text: String
                             switch error {
-                                case .limitExceeded:
-                                    text = strongSelf.presentationData.strings.Login_CodeFloodError
+                                case let .limitExceeded(info):
+                                    // SAM-53: сырой код/текст сервера в алерте — диагноз виден на скриншоте.
+                                    var floodText = strongSelf.presentationData.strings.Login_CodeFloodError
+                                    if let (code, description) = info {
+                                        floodText += "\n[\(code): \(description)]"
+                                    }
+                                    text = floodText
                                 case .invalidPhoneNumber:
                                     text = strongSelf.presentationData.strings.Login_InvalidPhoneError
                                 case .phoneLimitExceeded:
