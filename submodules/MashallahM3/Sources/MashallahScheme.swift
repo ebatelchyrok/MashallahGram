@@ -1,6 +1,7 @@
 import Foundation
 
-/// Material 3 dynamic scheme for MashallahGram (2021 spec, contrast level 0).
+/// Material 3 dynamic scheme for MashallahGram (post-2021 role set:
+/// surfaceDim/Bright/Container*, contrast level 0).
 ///
 /// Palette chromas and role->tone mappings are the published M3 facts
 /// (verified in `m3hct.py` against upstream vectors + scheme anchors).
@@ -43,10 +44,12 @@ public struct M3Palettes {
     }
 }
 
+/// M3 expressive hue rotation. Tables mirror material-color-utilities (9 entries
+/// over 8 buckets; the trailing duplicate is M3's own defensive entry).
 private func rotatedExpressiveHue(_ h: Double, rotations: [Double]) -> Double {
     let hues = [0.0, 21.0, 51.0, 121.0, 151.0, 191.0, 271.0, 321.0, 360.0]
-    var hh = m3SanitizeDegrees(h)
-    if hh < hues[0] { hh += 360.0 }
+    // m3SanitizeDegrees returns [0, 360), so hh always lands in a bucket below.
+    let hh = m3SanitizeDegrees(h)
     for i in 0..<(hues.count - 1) {
         if hh >= hues[i] && hh < hues[i + 1] {
             return m3SanitizeDegrees(hh + rotations[i])
@@ -161,8 +164,8 @@ public struct M3RecolorInputs {
     public let accentArgb: UInt32
     /// Maps to `bubbleColors` (outgoing variants).
     public let bubbleArgb: [UInt32]
-    /// Wallpaper left untouched (nil): M3 dynamic color never forces wallpaper.
-    public let wallpaper: Bool = false
+    // No wallpaper field: M3 dynamic color never forces wallpaper (callers pass
+    // wallpaper: nil explicitly).
 
     public init(scheme: M3Scheme) {
         accentArgb = scheme.primary

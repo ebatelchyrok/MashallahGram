@@ -20,6 +20,7 @@ import ChatMessageWebpageBubbleContentNode
 import PremiumUI
 import UndoUI
 import WebsiteType
+import MashallahGates
 
 private enum OptionsId: Hashable {
     case reply
@@ -164,7 +165,9 @@ private func chatForwardOptions(selfController: ChatControllerImpl, sourceView: 
         if peerId.namespace == Namespaces.Peer.SecretChat {
             hideNames = true
         }
-        return ChatControllerSubject.ForwardOptions(hideNames: hideNames, hideCaptions: state.interfaceState.forwardOptionsState?.hideCaptions ?? false)
+        // Gated accessors: OFF (default) yields nil = stock path, so options
+        // stored while the flag was ON never leak after it flips OFF.
+        return ChatControllerSubject.ForwardOptions(hideNames: hideNames, hideCaptions: state.interfaceState.forwardOptionsState?.hideCaptions ?? false, hideSender: state.interfaceState.forwardOptionsState?.gatedHideSender, sendWithoutQuote: state.interfaceState.forwardOptionsState?.gatedSendWithoutQuote, editedCaption: state.interfaceState.forwardOptionsState?.gatedEditedCaption)
     }
     |> distinctUntilChanged
     
@@ -251,6 +254,8 @@ private func chatForwardOptions(selfController: ChatControllerImpl, sourceView: 
         }
         let hideNames = forwardOptions.hideNames
         let hideCaptions = forwardOptions.hideCaptions
+        let exteraHideSender = forwardOptions.hideSender ?? false
+        let exteraSendWithoutQuote = forwardOptions.sendWithoutQuote ?? false
         
         if canHideNames {
             items.append(.action(ContextMenuActionItem(text: hideNames ? (uniquePeerIds.count == 1 ? presentationData.strings.Conversation_ForwardOptions_ShowSendersName : presentationData.strings.Conversation_ForwardOptions_ShowSendersNames) : (uniquePeerIds.count == 1 ? presentationData.strings.Conversation_ForwardOptions_HideSendersName : presentationData.strings.Conversation_ForwardOptions_HideSendersNames), textColor: hideNamesEnabled ? .primary : .disabled, icon: { _ in
@@ -298,6 +303,35 @@ private func chatForwardOptions(selfController: ChatControllerImpl, sourceView: 
                             }
                         }
                     }
+                    return updated
+                })
+            })))
+        }
+        
+        // Extera (SAM-15.1): gated rows, independent toggles touching only their own state field.
+        // Flag OFF appends nothing, so the sheet below is pixel-identical to stock.
+        if MashallahFeatureGates.exteraForward {
+            if canHideNames {
+                items.append(.action(ContextMenuActionItem(text: exteraHideSender ? "Show Sender" : "Hide Sender", icon: { _ in
+                    return nil
+                }, iconAnimation: ContextMenuActionItem.IconAnimation(
+                    name: !exteraHideSender ? "message_preview_person_on" : "message_preview_person_off"
+                ), action: { [weak selfController] _, f in
+                    selfController?.interfaceInteraction?.updateForwardOptionsState({ current in
+                        var updated = current
+                        updated.hideSender = !exteraHideSender
+                        return updated
+                    })
+                })))
+            }
+            items.append(.action(ContextMenuActionItem(text: exteraSendWithoutQuote ? "Send With Quote" : "Send Without Quote", icon: { _ in
+                return nil
+            }, iconAnimation: ContextMenuActionItem.IconAnimation(
+                name: !exteraSendWithoutQuote ? "message_preview_caption_off" : "message_preview_caption_on"
+            ), action: { [weak selfController] _, f in
+                selfController?.interfaceInteraction?.updateForwardOptionsState({ current in
+                    var updated = current
+                    updated.sendWithoutQuote = !exteraSendWithoutQuote
                     return updated
                 })
             })))

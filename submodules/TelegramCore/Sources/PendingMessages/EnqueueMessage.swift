@@ -1361,6 +1361,11 @@ func enqueueMessages(transaction: Transaction, account: Account, peerId: PeerId,
                             if let attribute = attribute as? ForwardOptionsMessageAttribute {
                                 hideSendersNames = attribute.hideNames
                                 hideCaptions = attribute.hideCaptions
+                                // Extera (SAM-15.1): independent Hide Sender toggle maps to
+                                // the same drop_author flag; nil/OFF = stock behavior.
+                                if attribute.hideSender ?? false {
+                                    hideSendersNames = true
+                                }
                                 break
                             }
                         }

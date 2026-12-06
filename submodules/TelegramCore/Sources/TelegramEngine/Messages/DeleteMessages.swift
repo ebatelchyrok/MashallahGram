@@ -1,4 +1,5 @@
 import Foundation
+import MashallahGates
 import Postbox
 import SwiftSignalKit
 internal import TelegramApi
@@ -70,6 +71,13 @@ public func _internal_deleteMessages(transaction: Transaction, mediaBox: MediaBo
         }
     }
     let replacementMessageIds = _internal_ephemeralReplacementMessageIds(transaction: transaction, anchorIds: ids)
+    if MashallahFeatureGates.antiDelete {
+        for id in ids {
+            if let message = transaction.getMessage(id) {
+                MashallahDeletedSnapshots.shared.record(message)
+            }
+        }
+    }
     transaction.deleteMessages(ids + replacementMessageIds, forEachMedia: { _ in
     })
 }

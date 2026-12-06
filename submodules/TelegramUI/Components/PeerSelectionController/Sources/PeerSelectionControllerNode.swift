@@ -447,7 +447,9 @@ final class PeerSelectionControllerNode: ASDisplayNode {
             let forwardOptions: Signal<ChatControllerSubject.ForwardOptions, NoError>
             forwardOptions = strongSelf.presentationInterfaceStatePromise.get()
             |> map { state -> ChatControllerSubject.ForwardOptions in
-                return ChatControllerSubject.ForwardOptions(hideNames: state.interfaceState.forwardOptionsState?.hideNames ?? false, hideCaptions: state.interfaceState.forwardOptionsState?.hideCaptions ?? false)
+                // Gated accessors (see ChatInterfaceForwardOptionsState): OFF yields
+                // nil = stock path, so options stored while ON never leak after OFF.
+                return ChatControllerSubject.ForwardOptions(hideNames: state.interfaceState.forwardOptionsState?.hideNames ?? false, hideCaptions: state.interfaceState.forwardOptionsState?.hideCaptions ?? false, hideSender: state.interfaceState.forwardOptionsState?.gatedHideSender, sendWithoutQuote: state.interfaceState.forwardOptionsState?.gatedSendWithoutQuote, editedCaption: state.interfaceState.forwardOptionsState?.gatedEditedCaption)
             }
             |> distinctUntilChanged
 
@@ -1030,8 +1032,13 @@ final class PeerSelectionControllerNode: ASDisplayNode {
                         return
                     }
 
-                    let effectiveInputText = strongSelf.presentationInterfaceState.interfaceState.composeInputState.inputText
                     let forwardOptionsState = strongSelf.presentationInterfaceState.interfaceState.forwardOptionsState
+                    // Extera (SAM-15.1): flag-gated caption override. gatedEditedCaption is nil
+                    // unless MashallahFeatureGates.exteraForward is on, so stock path is unchanged.
+                    var effectiveInputText = strongSelf.presentationInterfaceState.interfaceState.composeInputState.inputText
+                    if let editedCaption = forwardOptionsState?.gatedEditedCaption {
+                        effectiveInputText = NSAttributedString(string: editedCaption)
+                    }
 
                     let (selectedPeers, selectedPeerMap) = strongSelf.selectedPeers
                     if !selectedPeers.isEmpty {

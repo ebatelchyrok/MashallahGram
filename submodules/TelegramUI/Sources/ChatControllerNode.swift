@@ -5906,7 +5906,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
             if !messages.isEmpty || postEmptyMessages || self.chatPresentationInterfaceState.interfaceState.forwardMessageIds != nil {
                 if let forwardMessageIds = self.chatPresentationInterfaceState.interfaceState.forwardMessageIds {
                     var attributes: [MessageAttribute] = []
-                    attributes.append(ForwardOptionsMessageAttribute(hideNames: self.chatPresentationInterfaceState.interfaceState.forwardOptionsState?.hideNames == true, hideCaptions: self.chatPresentationInterfaceState.interfaceState.forwardOptionsState?.hideCaptions == true))
+                    attributes.append(ForwardOptionsMessageAttribute(hideNames: self.chatPresentationInterfaceState.interfaceState.forwardOptionsState?.hideNames == true, hideCaptions: self.chatPresentationInterfaceState.interfaceState.forwardOptionsState?.hideCaptions == true, hideSender: self.chatPresentationInterfaceState.interfaceState.forwardOptionsState?.gatedHideSender))
 
                     var replyThreadId: Int64?
                     if case let .replyThread(replyThreadMessage) = self.chatPresentationInterfaceState.chatLocation {

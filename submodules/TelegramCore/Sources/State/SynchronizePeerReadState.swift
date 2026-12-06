@@ -2,6 +2,7 @@ import Foundation
 import Postbox
 internal import TelegramApi
 import SwiftSignalKit
+import MashallahGates
 
 
 private enum PeerReadStateMarker: Equatable {
@@ -475,6 +476,11 @@ func synchronizePeerReadState(network: Network, postbox: Postbox, stateManager: 
 
     return keepsReadState
     |> mapToSignal { keepsReadState -> Signal<Never, PeerReadStateValidationError> in
+        if MashallahFeatureGates.ghostMode {
+            // Mashallah ghost: confirm locally, push nothing (R-1 terminus).
+            return confirmSynchronized(postbox: postbox, peerId: peerId)
+            |> ignoreValues
+        }
         if !keepsReadState {
             return confirmSynchronized(postbox: postbox, peerId: peerId)
             |> ignoreValues

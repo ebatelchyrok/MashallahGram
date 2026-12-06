@@ -9,6 +9,28 @@ private enum FetchError {
     case networkUnavailable
 }
 
+/// True when entering CloudKit is safe in this process.
+///
+/// `url(forUbiquityContainerIdentifier:)` returns nil when the process has no
+/// usable iCloud entitlement (re-signed builds) or no iCloud account. Entering
+/// CloudKit in that state traps inside Apple's binary (EXC_BREAKPOINT / SIGTRAP
+/// in `CKContainer.default()`, observed on re-signed device builds in
+/// LiveContainer/SideStore) instead of delivering an error. Skipping the fetch
+/// keeps those builds alive; downstream treats the missing data exactly like a
+/// failed fetch (the same nil the error path produces).
+///
+/// `ubiquityIdentityToken` is NOT a sufficient gate (proven by build 37986,
+/// which trapped with the token check in place): the token answers "is an
+/// iCloud account signed in", not "does this process hold the entitlement".
+/// Simulator behavior is intentionally unchanged.
+private func canUseCloudKit() -> Bool {
+    #if targetEnvironment(simulator)
+    return true
+    #else
+    return FileManager.default.url(forUbiquityContainerIdentifier: nil) != nil
+    #endif
+}
+
 @available(iOS 10.0, *)
 private func fetchRawData(prefix: String) -> Signal<Data, FetchError> {
     return Signal { subscriber in
@@ -59,6 +81,10 @@ private final class CloudDataPrefixContext {
     }
     
     private func fetch() {
+        if !canUseCloudKit() {
+            self.value.set(.single(nil))
+            return
+        }
         let fetchSignal = (
             fetchRawData(prefix: self.prefix)
             |> map(Optional.init)

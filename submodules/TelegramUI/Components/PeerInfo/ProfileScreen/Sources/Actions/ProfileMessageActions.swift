@@ -337,7 +337,7 @@ final class ProfileMessageActions: ProfileActionHandler {
             }
 
             var attributes: [EngineMessage.Attribute] = []
-            attributes.append(ForwardOptionsMessageAttribute(hideNames: forwardOptions?.hideNames == true, hideCaptions: forwardOptions?.hideCaptions == true))
+            attributes.append(ForwardOptionsMessageAttribute(hideNames: forwardOptions?.hideNames == true, hideCaptions: forwardOptions?.hideCaptions == true, hideSender: forwardOptions?.gatedHideSender))
             result.append(contentsOf: messageIds.map { messageId -> EnqueueMessage in
                 return .forward(source: messageId, threadId: nil, grouping: .auto, attributes: attributes, correlationId: nil)
             })

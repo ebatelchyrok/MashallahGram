@@ -204,6 +204,38 @@ private func updateChatTranslationPeerChoice(engine: TelegramEngine, peerId: Eng
     return engine.itemCache.put(collectionId: ApplicationSpecificItemCacheCollectionId.translationState, id: chatTranslationPeerChoiceKey(peerId: peerId), item: choice)
 }
 
+/// SAM-15.2 Extera per-chat auto-translate toggle (phase 1: storage only, no
+/// consumers yet, so OFF by default is zero behavior change). Stored per peer in
+/// its own `ApplicationSpecificItemCacheCollectionId` entry, mirroring the
+/// `ChatTranslationPeerChoice` precedent (same 12-byte key shape, so it never
+/// collides with a location state's 8/16-byte key).
+public struct ExteraTranslationAutoChoice: Codable, Equatable {
+    public let isEnabled: Bool
+    
+    public init(isEnabled: Bool) {
+        self.isEnabled = isEnabled
+    }
+}
+
+private func exteraTranslationAutoChoiceKey(peerId: EnginePeer.Id) -> EngineDataBuffer {
+    let key = EngineDataBuffer(length: 12)
+    key.setInt64(0, value: peerId.id._internalGetInt64Value())
+    key.setInt32(8, value: peerId.namespace._internalGetInt32Value())
+    return key
+}
+
+public func cachedExteraTranslationAutoChoice(engine: TelegramEngine, peerId: EnginePeer.Id) -> Signal<ExteraTranslationAutoChoice?, NoError> {
+    return engine.data.subscribe(TelegramEngine.EngineData.Item.ItemCache.Item(collectionId: ApplicationSpecificItemCacheCollectionId.exteraTranslationState, id: exteraTranslationAutoChoiceKey(peerId: peerId)))
+    |> map { entry -> ExteraTranslationAutoChoice? in
+        return entry?.get(ExteraTranslationAutoChoice.self)
+    }
+    |> distinctUntilChanged
+}
+
+public func updateExteraTranslationAutoChoice(engine: TelegramEngine, peerId: EnginePeer.Id, isEnabled: Bool) -> Signal<Never, NoError> {
+    return engine.itemCache.put(collectionId: ApplicationSpecificItemCacheCollectionId.exteraTranslationState, id: exteraTranslationAutoChoiceKey(peerId: peerId), item: ExteraTranslationAutoChoice(isEnabled: isEnabled))
+}
+
 public func updateChatTranslationStateInteractively(engine: TelegramEngine, peerId: EnginePeer.Id, threadId: Int64?, _ f: @escaping (ChatTranslationState?) -> ChatTranslationState?) -> Signal<Never, NoError> {
     return engine.data.get(
         TelegramEngine.EngineData.Item.ItemCache.Item(collectionId: ApplicationSpecificItemCacheCollectionId.translationState, id: chatTranslationStateKey(peerId: peerId, threadId: threadId)),

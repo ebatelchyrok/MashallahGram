@@ -1295,6 +1295,13 @@ public final class PendingMessageManager {
                     } else if let attribute = attribute as? ForwardOptionsMessageAttribute {
                         hideSendersNames = attribute.hideNames
                         hideCaptions = attribute.hideCaptions
+                        // Extera (SAM-15.1): independent Hide Sender toggle maps to
+                        // the same drop_author flag; nil/OFF = stock behavior.
+                        // sendWithoutQuote/editedCaption have no forwardMessages
+                        // mapping (quote/caption travel their own paths).
+                        if attribute.hideSender ?? false {
+                            hideSendersNames = true
+                        }
                     } else if let attribute = attribute as? SendAsMessageAttribute {
                         sendAsPeerId = attribute.peerId
                     } else if let attribute = attribute as? OutgoingQuickReplyMessageAttribute {

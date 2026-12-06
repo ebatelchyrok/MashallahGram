@@ -1,0 +1,141 @@
+name: CI-auto
+
+# Автоматика для публичного репо (там лимиты щадящие): каждый push в master
+# и каждый PR гонят дешёвые гейты (ubuntu, ~минута), а дорогие macOS-сборки —
+# только когда репо ПУБЛИЧНОЕ. Пока приватное — macOS-джобы скипаются, в счёт
+# идёт только гейт-джоба. Ручные SAM22-лейны не тронуты и работают всегда.
+# Релизы НЕ автоматизированы: публикует только ручной SAM22-release.
+
+on:
+  push:
+    branches: [master]
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+    branches: [master]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+# Новая ревизия гасит устаревшую: очередь из 40-минутных сборок не копится.
+concurrency:
+  group: ci-auto-${{ github.ref }}
+  cancel-in-progress: true
+
+# Файл даёт write, но каждая джоба сужается своим блоком ниже: reusable-лейн
+# может только ПОНИЖАТЬ права caller'а, и запрос выше гранта = мгновенный
+# startup_failure (47556172835). device-вызову нужен write (иначе не стартует),
+# но публикует он только при publish=true, а здесь всегда false + форк-PR
+# отсекаются has_secrets — write в авто фактически неиспользуем.
+permissions:
+  contents: write
+
+jobs:
+  gates:
+    # Один ubuntu-джоб вместо нескольких: биллинг округляет до минуты за джобу.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      public: ${{ steps.vis.outputs.public }}
+      has_secrets: ${{ steps.secrets.outputs.has_secrets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: '1'
+
+      - name: Repository visibility gate
+        id: vis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          PRIVATE=$(gh api repos/${{ github.repository }} --jq .private)
+          PUBLIC=$([ "$PRIVATE" = "false" ] && echo true || echo false)
+          echo "public=$PUBLIC" >> "$GITHUB_OUTPUT"
+          echo "repository public: $PUBLIC" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Secrets presence probe
+        id: secrets
+        # Сравнение со строкой не раскрывает значение; нужно для форк-PR,
+        # куда секреты не передаются: macOS-джобы скипаются, а не падают.
+        run: |
+          echo "has_secrets=${{ secrets.TELEGRAM_API_ID != '' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Lint workflows (actionlint)
+        run: |
+          set -euo pipefail
+          V=1.7.7
+          # Linux-ассеты у actionlint — .tar.gz (zip только под Windows);
+          # -f роняет шаг сразу на HTTP-ошибке, а не на распаковке.
+          curl -sSLf -o /tmp/actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/v${V}/actionlint_${V}_linux_amd64.tar.gz"
+          mkdir -p /tmp/actionlint && tar -xzf /tmp/actionlint.tar.gz -C /tmp/actionlint
+          # Только живые файлы: build.yml deprecated и за гардом, его старые
+          # скрипты shellcheck-чистоту не проходят и проходить не должны.
+          # Глоб БЕЗ кавычек: shell сам раскрывает в список файлов. В кавычках
+          # actionlint получает литерал `*.yml` и падает (прогон 47547527111).
+          /tmp/actionlint/actionlint -no-color .github/workflows/sam22-sim.yml .github/workflows/sam22-release.yml .github/workflows/ci-auto.yml .github/workflows/reusable-sim-build.yml .github/workflows/reusable-device-build.yml
+
+      - name: Syntax-check Python tooling
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/*.py build-system/Make/*.py
+
+      - name: Check push worker (node + crypto harness)
+        run: |
+          set -euo pipefail
+          node --check workers/push-relay/worker.js
+          node workers/push-relay/worker.test.mjs
+
+      - name: Check verification profiles (both lanes)
+        # Зеркало проверки из device-лейна + регресс на application-groups
+        # (78c9aad88f): группа обязана следовать за бандлом, иначе сборка
+        # упадёт на ProcessEntitlementsFiles уже за macOS-минуты.
+        run: |
+          set -euo pipefail
+          python3 -c "import subprocess,plistlib,datetime
+          def check(path, app_prefix):
+              raw = subprocess.run(['openssl','smime','-inform','der','-verify','-noverify','-in',path],capture_output=True,check=True).stdout
+              d = plistlib.loads(raw)
+              exp = d['ExpirationDate']
+              exp = exp if exp.tzinfo else exp.replace(tzinfo=datetime.timezone.utc)
+              app_id = d['Entitlements']['application-identifier']
+              assert app_id.startswith(app_prefix), (path, app_id)
+              bundle = app_id.split('.', 1)[1]
+              assert d['Entitlements'].get('com.apple.security.application-groups') == ['group.' + bundle], (path, d['Entitlements'])
+              assert exp > datetime.datetime.now(datetime.timezone.utc), (path, exp)
+              print('OK', path, exp.date())
+          check('build-system/verify-profiles/profiles/Telegram.mobileprovision', 'C67CF9S4VU.ph.telegra.Telegraph')
+          check('build-system/verify-profiles-fork/profiles/Telegram.mobileprovision', 'C67CF9S4VU.com.ebatelchyrok.mashallahgram')"
+
+      - name: Gate verdict
+        if: always()
+        run: |
+          echo "gates: public=${{ steps.vis.outputs.public }} secrets=${{ steps.secrets.outputs.has_secrets }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.vis.outputs.public }}" != "true" ]; then
+            echo "private repo: macOS lanes skipped, only gates billed." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  sim:
+    needs: [gates]
+    if: needs.gates.outputs.public == 'true' && needs.gates.outputs.has_secrets == 'true'
+    uses: ./.github/workflows/reusable-sim-build.yml
+    permissions:
+      contents: read
+    with:
+      ref: ${{ github.sha }}
+    secrets: inherit
+
+  device:
+    needs: [gates]
+    if: needs.gates.outputs.public == 'true' && needs.gates.outputs.has_secrets == 'true'
+    uses: ./.github/workflows/reusable-device-build.yml
+    # write обязателен, иначе startup_failure (см. шапку); реально не
+    # используется: publish=false, секретов у форк-PR нет (гейт выше).
+    permissions:
+      contents: write
+    with:
+      ref: ${{ github.sha }}
+      publish: false
+      artifact_retention_days: 1
+    secrets: inherit

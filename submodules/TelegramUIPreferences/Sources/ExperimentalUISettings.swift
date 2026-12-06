@@ -1,6 +1,7 @@
 import Foundation
 import TelegramCore
 import SwiftSignalKit
+import MashallahGates
 
 public struct ExperimentalUISettings: Codable, Equatable {
     public enum VideoMessageCameraMode: String, CaseIterable {
@@ -150,6 +151,9 @@ public struct ExperimentalUISettings: Codable, Equatable {
     public var m3SeedArgb: UInt32?
     /// M3 Expressive variant (bolder palettes). nil = standard TonalSpot.
     public var m3Expressive: Bool?
+    /// Mashallah feature flags (ghost, anti-delete/edit, Extera). nil = all off.
+    /// Optional so old stored settings decode; see MashallahGates.
+    public var mashallah: MashallahFeatureFlags?
     
     public static let concurrentAudioSessionDefaultsKey = "telegram.experimental.concurrentAudioSession"
 
@@ -310,7 +314,8 @@ public struct ExperimentalUISettings: Codable, Equatable {
         concurrentAudioSession: Bool = true,
         m3EnabledOverride: Bool? = nil,
         m3SeedArgb: UInt32? = nil,
-        m3Expressive: Bool? = nil
+        m3Expressive: Bool? = nil,
+        mashallah: MashallahFeatureFlags? = nil
     ) {
         self.keepChatNavigationStack = keepChatNavigationStack
         self.skipReadHistory = skipReadHistory
@@ -391,6 +396,7 @@ public struct ExperimentalUISettings: Codable, Equatable {
         self.m3EnabledOverride = m3EnabledOverride
         self.m3SeedArgb = m3SeedArgb
         self.m3Expressive = m3Expressive
+        self.mashallah = mashallah
     }
     
     public init(from decoder: Decoder) throws {
@@ -475,6 +481,10 @@ public struct ExperimentalUISettings: Codable, Equatable {
         self.groupCallCaptionsEnabled = try container.decodeIfPresent(Bool.self, forKey: "groupCallCaptionsEnabled") ?? false
         self.groupCallCaptionsLocale = try container.decodeIfPresent(String.self, forKey: "groupCallCaptionsLocale")
         self.concurrentAudioSession = try container.decodeIfPresent(Bool.self, forKey: "concurrentAudioSession") ?? true
+        self.m3EnabledOverride = try container.decodeIfPresent(Bool.self, forKey: "m3EnabledOverride")
+        self.m3SeedArgb = try container.decodeIfPresent(UInt32.self, forKey: "m3SeedArgb")
+        self.m3Expressive = try container.decodeIfPresent(Bool.self, forKey: "m3Expressive")
+        self.mashallah = try container.decodeIfPresent(MashallahFeatureFlags.self, forKey: "mashallah")
     }
     
     public func encode(to encoder: Encoder) throws {
@@ -556,6 +566,10 @@ public struct ExperimentalUISettings: Codable, Equatable {
         try container.encode(self.groupCallCaptionsEnabled, forKey: "groupCallCaptionsEnabled")
         try container.encodeIfPresent(self.groupCallCaptionsLocale, forKey: "groupCallCaptionsLocale")
         try container.encode(self.concurrentAudioSession, forKey: "concurrentAudioSession")
+        try container.encodeIfPresent(self.m3EnabledOverride, forKey: "m3EnabledOverride")
+        try container.encodeIfPresent(self.m3SeedArgb, forKey: "m3SeedArgb")
+        try container.encodeIfPresent(self.m3Expressive, forKey: "m3Expressive")
+        try container.encodeIfPresent(self.mashallah, forKey: "mashallah")
     }
 }
 

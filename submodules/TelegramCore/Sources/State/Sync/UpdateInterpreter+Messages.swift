@@ -45,6 +45,10 @@ extension UpdateInterpreter {
                     updatedState.addPreCachedStory(id: id, story: story)
                 }
             }
+            // SAM-25: the previous version is snapshotted at replay time, in
+            // `StateReplay+Messages.applyEditMessage` (`recordMessageVersion`
+            // with `previousMessage`); here only the `.EditMessage` op is queued.
+            // OFF default keeps the snapshot a no-op.
             updatedState.editMessage(messageId, message: message)
             for media in message.media {
                 if let media = media as? TelegramMediaAction {

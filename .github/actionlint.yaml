@@ -1,0 +1,7 @@
+# actionlint config: validate with
+#   actionlint .github/workflows/sam22-sim.yml .github/workflows/sam22-release.yml
+# The custom macOS image label is real (green runs prove it); actionlint's
+# built-in list just doesn't know it.
+self-hosted-runner:
+  labels:
+    - xcode-27

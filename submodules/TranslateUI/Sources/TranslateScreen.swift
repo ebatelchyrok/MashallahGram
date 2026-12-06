@@ -5,6 +5,7 @@ import AsyncDisplayKit
 import TelegramCore
 import SwiftSignalKit
 import AccountContext
+import MashallahGates
 import SwiftUI
 import TelegramUIPreferences
 
@@ -26,15 +27,21 @@ public func presentTranslateScreen(
 ) {
     let translationConfiguration = TranslationConfiguration.with(appConfiguration: context.currentAppConfiguration.with { $0 })
     var useSystemTranslation = false
-    switch translationConfiguration.manual {
-    case .system:
-        #if !targetEnvironment(macCatalyst)   // the system Translate sheet (translationPresentation) is unavailable in Mac Catalyst
-        if #available(iOS 18.0, *) {
-            useSystemTranslation = true
+    // SAM-15.2 Extera hook: when the fork owns translation, never hand text to
+    // the Apple sheet; the manual (custom-engine) branch below is the phase-2
+    // provider plug point. Callers already route non-system flows to
+    // TextProcessingScreen. OFF by default: zero behavior change.
+    if !MashallahFeatureGates.exteraTranslator {
+        switch translationConfiguration.manual {
+        case .system:
+            #if !targetEnvironment(macCatalyst)   // the system Translate sheet (translationPresentation) is unavailable in Mac Catalyst
+            if #available(iOS 18.0, *) {
+                useSystemTranslation = true
+            }
+            #endif
+        default:
+            break
         }
-        #endif
-    default:
-        break
     }
     
     if useSystemTranslation {
