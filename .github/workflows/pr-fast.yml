@@ -27,7 +27,7 @@ jobs:
 
       - name: Validate JSON configs
         run: |
-          python3 -c '
+          python3 - <<'EOF'
           import json
           versions = json.load(open("versions.json"))
           for key in ("app", "xcode", "bazel", "macos"):
@@ -39,7 +39,7 @@ jobs:
               for key in ("bundle_id", "api_id", "api_hash"):
                   assert cfg.get(key) is not None, f"{path}: missing {key}"
               print(f"OK {path}: bundle_id={cfg['bundle_id']}")
-          '
+          EOF
 
       - name: Smoke-test API pair injection
         run: |
