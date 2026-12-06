@@ -49,8 +49,9 @@ public enum M3MotionDuration {
     public static let extraLong1 = 0.70, extraLong2 = 0.80, extraLong3 = 0.90, extraLong4 = 1.00
 }
 
-/// Expressive springs as (damping, stiffness) for CASpringAnimation.
-/// Effects springs (opacity/scale): damping 1.0; spatial (position): 0.9.
+/// Expressive springs as (damping ratio, stiffness), per the M3 motion spec.
+/// Platform spring APIs (`CASpringAnimation.damping`) take ABSOLUTE damping,
+/// so convert with `absoluteDamping(mass:)` — never pass `damping` through.
 public struct M3Spring {
     public let damping: Double
     public let stiffness: Double
@@ -60,12 +61,18 @@ public struct M3Spring {
     public static let fastSpatial = M3Spring(damping: 0.9, stiffness: 1400.0)
     public static let slow = M3Spring(damping: 1.0, stiffness: 800.0)
     public static let slowSpatial = M3Spring(damping: 0.9, stiffness: 300.0)
+    /// Absolute damping for a unit-mass caller: c = ratio * 2 * sqrt(m * k).
+    public func absoluteDamping(mass: Double = 1.0) -> Double {
+        damping * 2.0 * (mass * stiffness).squareRoot()
+    }
 }
 
 /// Standard easing (cubic-bezier control points) for UIViewPropertyAnimator.
 public enum M3Easing {
     /// Emphasized (M3 motion spec): cubic-bezier(0.05, 0.7, 0.1, 1).
     public static let emphasized: (Double, Double, Double, Double) = (0.05, 0.7, 0.1, 1.0)
+    /// Emphasized accelerate, for exits (M3 motion spec).
+    public static let emphasizedAccelerate: (Double, Double, Double, Double) = (0.3, 0.0, 0.8, 0.15)
     public static let standard: (Double, Double, Double, Double) = (0.2, 0.0, 0.0, 1.0)
     public static let legacy: (Double, Double, Double, Double) = (0.4, 0.0, 0.2, 1.0)
 }

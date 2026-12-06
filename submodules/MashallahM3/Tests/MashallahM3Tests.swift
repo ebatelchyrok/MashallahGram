@@ -132,4 +132,12 @@ final class MashallahM3Tests: XCTestCase {
         XCTAssertNotEqual(bold.primary, calm.primary)
         XCTAssertNotEqual(bold.tertiary, calm.tertiary)
     }
+
+    func testMotionTokenMath() {
+        // Damping ratio 1.0 at stiffness 1600, unit mass: exactly 80.0.
+        XCTAssertEqual(M3Spring.default.absoluteDamping(), 80.0, accuracy: 1e-9)
+        XCTAssertEqual(M3Spring.defaultSpatial.absoluteDamping(), 0.9 * 2.0 * 700.0.squareRoot(), accuracy: 1e-9)
+        let accelerate = M3Easing.emphasizedAccelerate
+        XCTAssertEqual([accelerate.0, accelerate.1, accelerate.2, accelerate.3], [0.3, 0.0, 0.8, 0.15])
+    }
 }

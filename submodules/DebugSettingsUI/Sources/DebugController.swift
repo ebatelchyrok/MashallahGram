@@ -697,6 +697,26 @@ private enum DebugControllerSection: Int32 {
     case profiling
 }
 
+/// SAM-54: M3 Expressive seed presets. The engine default
+/// (`MashallahM3.M3Override.defaultSeed`) is intentionally not duplicated
+/// here: a nil seed shows as "Default" and the engine resolves it.
+private let debugM3SeedPresets: [(name: String, argb: UInt32)] = [
+    (name: "Baseline Purple", argb: 0xFF6750A4),
+    (name: "Blue", argb: 0xFF0B57D0),
+    (name: "Green", argb: 0xFF146C2E),
+    (name: "Orange", argb: 0xFFB35400)
+]
+
+private func debugM3SeedLabel(_ seed: UInt32?) -> String {
+    guard let seed = seed else {
+        return "Default"
+    }
+    if let preset = debugM3SeedPresets.first(where: { $0.argb == seed }) {
+        return preset.name
+    }
+    return String(format: "#%06X", seed & 0x00FFFFFF)
+}
+
 private enum DebugControllerEntry: ItemListNodeEntry {
     case testStickerImport(PresentationTheme)
     case logsHeader(PresentationTheme)
@@ -718,6 +738,8 @@ private enum DebugControllerEntry: ItemListNodeEntry {
     case debugRatingLayout(Bool)
     case crashOnSlowQueries(PresentationTheme, Bool)
     case crashOnMemoryPressure(PresentationTheme, Bool)
+    case m3Enabled(PresentationTheme, Bool)
+    case m3Seed(PresentationTheme, UInt32?)
     case clearTips(PresentationTheme)
     case resetNotifications
     case crash(PresentationTheme)
@@ -825,7 +847,7 @@ private enum DebugControllerEntry: ItemListNodeEntry {
             return DebugControllerSection.logs.rawValue
         case .resetAppHeader, .resetDatabase, .resetDatabaseAndCache, .clearTips, .resetNotifications, .fillLocalSavedMessageCache, .resetHoles, .resetTagHoles, .reindexUnread, .resetCacheIndex, .reindexCache, .optimizeDatabase, .restorePurchases, .removeDownloadedModels, .resetWebViewCache:
             return DebugControllerSection.resetApp.rawValue
-        case .experimentsHeader, .keepChatNavigationStack, .skipReadHistory, .alwaysDisplayTyping, .debugRatingLayout, .crashOnSlowQueries, .crashOnMemoryPressure:
+        case .experimentsHeader, .keepChatNavigationStack, .skipReadHistory, .alwaysDisplayTyping, .debugRatingLayout, .crashOnSlowQueries, .crashOnMemoryPressure, .m3Enabled, .m3Seed:
             return DebugControllerSection.experiments.rawValue
         case .crash, .resetBiometricsData, .photoPreview, .knockoutWallpaper, .compressedEmojiCache, .storiesJpegExperiment, .checkSerializedData, .enableQuickReactionSwitch, .experimentalCompatibility, .enableDebugDataDisplay, .fakeGlass, .forceClearGlass, .debugRipple, .inputDecEngineEditor, .coreListChatBackend, .coreListScrollTrace, .respectSystemMicrophone, .useModernVideoMessagePipeline, .videoMessageCameraMode, .browserExperiment, .allForumsHaveTabs, .enableReactionOverrides, .disableReloginTokens, .experimentalCallMute, .groupCallCustomEngine, .callVideoDebugControls, .groupCallScreenShareAsCamera, .groupCallAv1ScreenSharing, .groupCallDredLoss, .callDred, .playerV2, .devRequests, .enableUpdates, .pwa, .enableLocalTranslation, .speechModels, .deleteLocalTranscriptions, .recordDictationAudio, .sendDictationAudio, .testPasscodeMigration, .concurrentAudioSession:
             return DebugControllerSection.experiments.rawValue
@@ -980,6 +1002,14 @@ private enum DebugControllerEntry: ItemListNodeEntry {
         case .callDred:
             // Appended right after `groupCallDredLoss` (122).
             return 123
+        case .m3Enabled:
+            // SAM-54: appended right after `callDred`, last in the experiments
+            // section; see the ordering note at `inputDecTextBackend`.
+            return 124
+        case .m3Seed:
+            // SAM-54: appended right after `m3Enabled`; see the ordering note
+            // at `inputDecTextBackend`.
+            return 125
         case .playerV2:
             return 63
         case .devRequests:
@@ -1245,6 +1275,38 @@ private enum DebugControllerEntry: ItemListNodeEntry {
                     settings.crashOnMemoryPressure = value
                     return settings
                 }).start()
+            })
+        case let .m3Enabled(_, value):
+            // SAM-54: M3 Expressive master switch. The theme layer repaints
+            // live via the experimental-settings subscription; default OFF.
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Material 3 Expressive", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                let _ = updateExperimentalUISettingsInteractively(accountManager: arguments.sharedContext.accountManager, { settings in
+                    var settings = settings
+                    settings.m3EnabledOverride = value
+                    return settings
+                }).start()
+            })
+        case let .m3Seed(_, value):
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: "M3 Seed", label: debugM3SeedLabel(value), sectionId: self.section, style: .blocks, action: {
+                let presentationData = arguments.sharedContext.currentPresentationData.with { $0 }
+                var actions: [AlertScreen.Action] = []
+                for seed in debugM3SeedPresets {
+                    actions.append(.init(title: seed.name, action: {
+                        let _ = updateExperimentalUISettingsInteractively(accountManager: arguments.sharedContext.accountManager, { settings in
+                            var settings = settings
+                            settings.m3SeedArgb = seed.argb
+                            return settings
+                        }).start()
+                    }))
+                }
+                actions.append(.init(title: presentationData.strings.Common_Cancel))
+                let controller = AlertScreen(
+                    configuration: AlertScreen.Configuration(actionAlignment: .vertical),
+                    text: "The seed repaints the whole client without an app restart.",
+                    actions: actions,
+                    updatedPresentationData: (presentationData, arguments.sharedContext.presentationData)
+                )
+                arguments.presentController(controller, nil)
             })
         case .clearTips:
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Clear Tips", kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
@@ -2669,13 +2731,17 @@ private func debugControllerEntries(context: AccountContext?, sharedContext: Sha
         entries.append(.deleteLocalTranscriptions)
         entries.append(.recordDictationAudio(dictationAudio.isEnabled))
         entries.append(.sendDictationAudio(dictationAudio.count))
-        // Rows are appended in stable-id order (ItemListControllerNode asserts it): 114, 115, 121, 122 and 123 are the
-        // highest.
+        // Rows are appended in stable-id order (ItemListControllerNode asserts it): 114, 115, 121, 122, 123, 124
+        // and 125 are the highest.
         entries.append(.callVideoDebugControls(experimentalSettings.callVideoDebugControls))
         entries.append(.groupCallScreenShareAsCamera(experimentalSettings.groupCallScreenShareAsCamera))
         entries.append(.groupCallAv1ScreenSharing(experimentalSettings.groupCallAv1ScreenSharing))
         entries.append(.groupCallDredLoss(experimentalSettings.groupCallDredLossOverride))
         entries.append(.callDred(experimentalSettings.callDredOverride))
+        // SAM-54: M3 Expressive reachability. Order-safe tail of the
+        // experiments section (124 > 123); the theme layer repaints live.
+        entries.append(.m3Enabled(presentationData.theme, experimentalSettings.m3EnabledOverride ?? false))
+        entries.append(.m3Seed(presentationData.theme, experimentalSettings.m3SeedArgb))
 
         entries.append(.logTranslationRecognition(experimentalSettings.logLanguageRecognition))
         entries.append(.resetTranslationStates)

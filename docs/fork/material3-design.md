@@ -86,6 +86,10 @@
   (initial), в живом `updatedPresentationData` (подписка на experimental-настройки
   + `m3:`) и в bubbleless-пути (`makeBubblelessPresentationTheme(m3:)`).
   По умолчанию OFF — попиксельно текущее поведение.
+- Достижимость (SAM-54): ряды `m3Enabled`/`m3Seed` в experiments-секции
+  `DebugController` (switch + disclosure с 4 пресетами сида, stableId 124/125,
+  только штатные символы файла — BUILD не тронут). Без них M3 нечем включить;
+  смена сида/тумблера перекрашивает живьём, рестарт не нужен.
 - Выбор спеки: 2021 TonalSpot как baseline (гугловский дефолт);
   2025-вариант (другие хромы) — осознанно не взят, зафиксировать при ревью.
 - SAM-54: Expressive — дефолт включённого M3 (`m3Expressive ?? true`,
