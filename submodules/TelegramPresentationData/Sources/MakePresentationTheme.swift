@@ -255,6 +255,11 @@ private func applyMashallahM3(to theme: PresentationTheme, override m3: Mashalla
 /// M3-expressive chat pattern); outgoing already come from container roles
 /// via M3RecolorInputs.
 private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: MashallahM3.M3Scheme, dark: Bool) -> PresentationTheme {
+    // Post-hoc flags ride along with the input theme so this mapping stays
+    // correct no matter who calls it (the caller also restores them; setting
+    // twice is idempotent, dropping them once is a bug).
+    let incomingForceSync = theme.forceSync
+    let incomingStarGift = theme.starGift
     let separator = UIColor(argb: scheme.outlineVariant)
     // M3 pressed state layer (spec: on-surface at 10% over the container). List
     // and chat-list highlights are background fills, so the translucent overlay
@@ -344,9 +349,13 @@ private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: Masha
         incoming: theme.chat.message.incoming.withUpdated(bubble: incomingBubble)
     )
     chat = chat.withUpdated(message: message)
-    // Post-hoc flags are restored by the caller (applyMashallahM3) from the
-    // pre-customize input, so this rebuild stays a pure surface mapping.
-    return PresentationTheme(name: theme.name, index: theme.index, referenceTheme: theme.referenceTheme, overallDarkAppearance: theme.overallDarkAppearance, intro: theme.intro, passcode: theme.passcode, rootController: rootController, list: list, chatList: chatList, chat: chat, actionSheet: actionSheet, contextMenu: contextMenu, inAppNotification: theme.inAppNotification, chart: theme.chart, preview: theme.preview, m3Active: true)
+    // Post-hoc flags are carried over from the input (the caller
+    // applyMashallahM3 restores them as well); this rebuild no longer depends
+    // on call order to keep them.
+    var result = PresentationTheme(name: theme.name, index: theme.index, referenceTheme: theme.referenceTheme, overallDarkAppearance: theme.overallDarkAppearance, intro: theme.intro, passcode: theme.passcode, rootController: rootController, list: list, chatList: chatList, chat: chat, actionSheet: actionSheet, contextMenu: contextMenu, inAppNotification: theme.inAppNotification, chart: theme.chart, preview: theme.preview, m3Active: true)
+    result.forceSync = incomingForceSync
+    result.starGift = incomingStarGift
+    return result
 }
 
 /// Where the chat's look rule (`resolveChatLook`, `ChatLook.swift`) loads themes' files from: the account manager's

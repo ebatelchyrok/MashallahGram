@@ -11,10 +11,22 @@ open class HighlightableButton: HighlightTrackingButton {
             if self.m3PressOverlayColor == nil {
                 self.pressOverlayView?.removeFromSuperview()
                 self.pressOverlayView = nil
+            } else if let overlay = self.pressOverlayView, let color = self.m3PressOverlayColor {
+                overlay.backgroundColor = color
+                overlay.frame = self.bounds
+                overlay.layer.cornerRadius = self.layer.cornerRadius
             }
         }
     }
     private var pressOverlayView: UIView?
+
+    override public func layoutSubviews() {
+        super.layoutSubviews()
+        if let overlay = self.pressOverlayView {
+            overlay.frame = self.bounds
+            overlay.layer.cornerRadius = self.layer.cornerRadius
+        }
+    }
     
     override public init(frame: CGRect) {
         super.init(frame: frame)
@@ -74,7 +86,20 @@ open class HighlightTrackingButtonNode: ASButtonNode {
     
     /// M3 pressed state layer: when set, highlight shows this color as an
     /// overlay instead of the stock alpha dim (nil = stock behavior).
-    public var m3PressOverlayColor: UIColor?
+    public var m3PressOverlayColor: UIColor? {
+        didSet {
+            guard self.pressOverlayNode.supernode != nil else {
+                return
+            }
+            if let color = self.m3PressOverlayColor {
+                self.pressOverlayNode.backgroundColor = color
+                self.pressOverlayNode.frame = self.bounds
+                self.pressOverlayNode.cornerRadius = self.cornerRadius
+            } else {
+                self.pressOverlayNode.removeFromSupernode()
+            }
+        }
+    }
     private let pressOverlayNode = ASDisplayNode()
     
     private let pointerStyle: PointerStyle?
@@ -112,6 +137,17 @@ open class HighlightTrackingButtonNode: ASButtonNode {
         
         if let pointerStyle = self.pointerStyle {
             self.pointerInteraction = PointerInteraction(node: self, style: pointerStyle)
+        }
+    }
+
+    /// Keeps a visible press overlay glued to the node: resizes and corner
+    /// changes during a press no longer leave a stale overlay behind.
+    open override func layout() {
+        super.layout()
+
+        if self.pressOverlayNode.supernode != nil {
+            self.pressOverlayNode.frame = self.bounds
+            self.pressOverlayNode.cornerRadius = self.cornerRadius
         }
     }
     

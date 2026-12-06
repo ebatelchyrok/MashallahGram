@@ -97,12 +97,16 @@
 
 ## Компоненты: привязки токенов (sheets в коде, верификация — симулятор)
 
-- FAB чат-листа (Expressive hero-moment, medium 48pt, контейнер
-  `primaryContainer`, форма 16pt): нового узла нет — собрать из
-  `BundleIconComponent` + `M3StateLayer.pressed` поверх
-  `ChatListUI/.../ChatListController.swift` (якорь: nav-кнопка compose :442,
-  действие `composePressed()` :4793). Только с симулятором (overlay-узел,
-  safe-area, скролл).
+- FAB чат-листа (Expressive hero-moment): приземлён в
+  `ChatListUI/.../ChatListController.swift` (`updateM3Fab`,
+  `HighlightableButton`-узел, действие `composePressed()`; nav-кнопка compose
+  скрыта гейтом `m3Active` и в `:442`, и в живом `updateChatList` —
+  дубликата нет). Medium 48 (`M3Fab.mediumSize`), контейнер `primaryContainer`
+  (fills[0] через `M3RecolorInputs`), форма 16 (`M3Fab.containerShape`), тень
+  M3-elevation, пресс — `M3StateLayer.pressed`, accessibility; отступ —
+  safe + intrinsic (таб-бар не перекрывает). Крайние состояния (редактирование,
+  поиск, превью) прячут compose и в stock — паритет. Покадровая проверка —
+  симулятор/CI (AGENTS.md).
 - Sheets: сделано в коде — `ActionSheetControllerTheme.groupCornerRadius`
   (`M3Shape.extraLarge` = 28 при `PresentationTheme.m3Active`, иначе stock 16),
   маппинг в `ComponentsThemes.swift`, применение в `ActionSheetItemGroupNode`
@@ -113,8 +117,13 @@
   `PresentationThemeContextMenu.containerCornerRadius` (4 при M3, иначе stock 14),
   запекается в `applyMashallahM3`, применение в `ContextActionsContainerNode`
   (init + `updateTheme`), без новых импортов/зависимостей;
-- Ripple: заменить alpha-пресс `HighlightableButton:16` на tint +
-  `M3StateLayer.pressed` (0.10); тот же паттерн для ячеек списков.
+- Ripple: сделано в коде — alpha-пресс заменён на `M3StateLayer.pressed`
+  (0.10) в `HighlightableButton`/`HighlightableButtonNode`
+  (оверлей синхронизируется в `layoutSubviews`/`layout`, радиус — от формы;
+  `didSet` обновляет видимый оверлей) и в `NavigationButtonComponent.View`
+  (радиус — от формы кнопки, иначе пилюля); тот же токен — в segmented
+  (`SegmentedControlTheme.pressOverlayColor`) и кнопке пустого состояния
+  чат-листа. Покадровая проверка — симулятор/CI.
 - Motion: длительности/кривые из `M3MotionDuration`/`M3Easing`,
   спринги `M3Spring` для hero-переходов; `reduceMotion` уже гасит анимации.
 - Всё это — код только после зелёной сборки + покадровой проверки

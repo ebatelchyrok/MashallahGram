@@ -15,6 +15,7 @@ import ComponentDisplayAdapters
 import SwiftSignalKit
 import ChatListHeaderComponent
 import ButtonComponent
+import MashallahM3
 
 public final class ChatListEmptyNode: ASDisplayNode {
     public enum Subject {
@@ -97,6 +98,7 @@ public final class ChatListEmptyNode: ASDisplayNode {
         self.activityIndicator = ActivityIndicator(type: .custom(theme.list.itemAccentColor, 22.0, 1.0, false))
         self.wavyIndicator = M3WavyProgressNode()
         self.wavyIndicator.lineColor = theme.list.itemAccentColor
+        self.wavyIndicator.trackColor = theme.list.itemBlocksBackgroundColor
         
         var buttonIsHidden = hidesButton
         let animationName: String
@@ -128,7 +130,7 @@ public final class ChatListEmptyNode: ASDisplayNode {
         self.animationNode.isHidden = self.isLoading
         self.textNode.isHidden = self.isLoading
         self.descriptionNode.isHidden = self.isLoading
-        self.secondaryButtonNode.m3PressOverlayColor = theme.m3Active ? theme.list.itemPrimaryTextColor.withAlphaComponent(0.1) : nil
+        self.secondaryButtonNode.m3PressOverlayColor = theme.m3Active ? theme.list.itemPrimaryTextColor.withAlphaComponent(CGFloat(MashallahM3.M3StateLayer.pressed)) : nil
         self.activityIndicator.isHidden = !self.isLoading || theme.m3Active
         self.wavyIndicator.isHidden = !self.isLoading || !theme.m3Active
         if !self.wavyIndicator.isHidden {
@@ -216,8 +218,9 @@ public final class ChatListEmptyNode: ASDisplayNode {
         self.button.view?.isHidden = buttonText == nil || self.buttonIsHidden || self.isLoading
     
         self.activityIndicator.type = .custom(theme.list.itemAccentColor, 22.0, 1.0, false)
-        self.secondaryButtonNode.m3PressOverlayColor = theme.m3Active ? theme.list.itemPrimaryTextColor.withAlphaComponent(0.1) : nil
+        self.secondaryButtonNode.m3PressOverlayColor = theme.m3Active ? theme.list.itemPrimaryTextColor.withAlphaComponent(CGFloat(MashallahM3.M3StateLayer.pressed)) : nil
         self.wavyIndicator.lineColor = theme.list.itemAccentColor
+        self.wavyIndicator.trackColor = theme.list.itemBlocksBackgroundColor
         self.activityIndicator.isHidden = !self.isLoading || theme.m3Active
         self.wavyIndicator.isHidden = !self.isLoading || !theme.m3Active
         if self.wavyIndicator.isHidden {

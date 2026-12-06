@@ -137,6 +137,7 @@ swift_library(
         "//submodules/TelegramUI/Components/AvatarComponent",
         "//submodules/TelegramUI/Components/PeerManagement/OwnershipTransferController",
         "//submodules/TelegramUI/Components/GlassControls",
+        "//submodules/MashallahM3:MashallahM3",
     ],
     visibility = [
         "//visibility:public",

@@ -1,10 +1,13 @@
 # SAM-54: чеклист M3 Expressive — весь клиент (ведётся по нему отчётность)
 
-Легенда: `[x]` закрыт · `[ ]` следующий шаг, нужен симулятор.
+Легенда: `[x]` — код за гейтом `m3Active` (токены/контраст — хост-тестами
+где применимо) · `[ ]` — следующий шаг, нужен симулятор.
 Спека: разделы m3.material.io + скилл material-design-3.
-Верификация: CI после пуша + покадровая проверка на симуляторе; локальные
-сборка/тесты в этом раунде не запускались (правила раунда), скриншоты —
-из CI/симулятора.
+Верификация: CI после пуша + покадровая проверка на симуляторе
+(AGENTS.md: судят по записанным кадрам); локальные сборка/тесты в этом
+раунде не запускались (правила раунда). Скриншоты светлой/тёмной темы —
+открытый пункт критерия SAM-54 «весь клиент»: прикладываются из
+CI/симулятора, локально в этом раунде не снимались.
 
 ## Слой темизации (один слой, `PresentationData.swift:427` → `makePresentationTheme(m3:)`)
 
@@ -21,14 +24,15 @@
   и прокидывает `m3:` — смена сида/тумблера перекрашивает без рестарта.
 - [x] Гейт компонентов: `PresentationTheme.m3Active` (default false, ставит
   только `applyMashallahM3`). `withUpdated`-копии и `withModalBlocksBackground`
-  флаг наследуют (цвета M3-запечены — иначе shape-гейты отваливались бы
-  в производных темах). Флаг и радиус меню — `let` через init
-  (пост-присваиваний нет, `withUpdated` радиус сохраняет).
-  Пост-хок флаги (`forceSync`/`starGift`) захватываются в `applyMashallahM3`
-  из входной темы до customize-пересборок и восстанавливаются на результате;
-  `customizeDefaultDay/Dark/DarkTinted` тоже наследуют `m3Active` и оба флага,
-  `profilePaneTheme`/`profileCardTheme` — аналогично (цветная шапка профиля
-  больше не сбрасывает гейт).
+  наследуют только `m3Active` (цвета M3-запечены — иначе shape-гейты
+  отваливались бы в производных темах); `forceSync`/`starGift` в этих копиях
+  теряются (поведение upstream, не регрессия PR). Флаг и радиус меню — `let`
+  через init (пост-присваиваний нет, `withUpdated` радиус сохраняет).
+  Пост-хок флаги захватываются из входной темы и восстанавливаются на
+  результате и в `applyMashallahM3`, и в `applyMashallahM3Surfaces` (порядок
+  вызовов больше не важен); `customizeDefaultDay/Dark/DarkTinted` наследуют
+  `m3Active` и оба флага, `profilePaneTheme`/`profileCardTheme` — аналогично
+  (цветная шапка профиля больше не сбрасывает гейт).
 - [x] Bubbleless-путь (`makeBubblelessPresentationTheme` → оба вызова
   `bubblelessPresentationData`) прокидывает `m3:`; `ChatLook`-превью кастомных
   тем оставлены без M3 осознанно.
@@ -65,11 +69,12 @@
 
 | Экран / компонент | Раздел спеки M3 Expressive | Статус |
 |---|---|---|
-| FAB списка чатов (`ChatListUI/.../ChatListController.swift:442` nav-кнопка → `composePressed()` :4793) | FAB medium 48, контейнер primaryContainer, форма 16; новый overlay-узел — только с симулятором | [ ] |
+| FAB списка чатов (`ChatListController.updateM3Fab`, nav compose скрыт гейтом `m3Active` в `:444` и `updateChatList`) | FAB medium 48 (`M3Fab.mediumSize`), контейнер `primaryContainer` (fills[0] через `M3RecolorInputs`), форма 16 (`M3Fab.containerShape`), тень M3-elevation, accessibility; отступ — safe + intrinsic (таб-бар); покадровая проверка — симулятор/CI | [x] |
 | Sheets (`ActionSheetController` → GroupNode) | shape extraLarge 28 + контейнер `surfaceContainer` (alpha 0.8 stock сохранена; `opaqueItemBackgroundColor` тоже, он фон sheet-экранов) | [x] |
 | Диалоги (`AlertController` → containerNode) | shape extraLarge 28; цвет делит поле sheets (`surfaceContainer`) — на рунг ниже spec-роли `surfaceContainerHigh`, см. отступление 7 | [x] |
 | Press/ripple: меню/шиты/диалоги (overlay-паттерн) | state-layer pressed 0.10 over container (`M3StateLayer.pressed`); alert-дивидеры → `outlineVariant` | [x] |
-| Press/ripple: ячейки списков, `HighlightableButton:16` | state-layer pressed 0.10 вместо alpha 0.4; нужен per-owner проброс темы + симулятор | [ ] |
+| Press/ripple: ячейки списков, `HighlightableButton`/`HighlightableButtonNode`/`NavigationButtonComponent.View` | state-layer pressed 0.10 (`M3StateLayer.pressed`) вместо alpha 0.4; оверлей синхронизируется в `layoutSubviews`/`layout`, радиус — от формы кнопки; покадровая проверка — симулятор/CI | [x] |
+| Motion: overlay-переходы шитов/диалогов | `m3OverlayMotion` (emphasized enter-spring 0.5 / accelerate-exit 0.3) за гейтом `m3Active` в `ActionSheet`/`Alert`; токены верифицированы хост-тестом (`MashallahM3Tests.testMotionTokenMath`) | [x] |
 | Motion в компонентах | `M3MotionDuration`/`M3Easing`/`M3Spring`, hero-переходы — привязка в компонентах, нужен симулятор | [ ] |
 | Список чатов, поиск (`SearchBarNode`, pill) | pill читает `inputFill`, фон позади — `navigationBar.blurredBackgroundColor` (`SearchBarNode.swift:790`): backdrop → `surface`, pill → `surfaceContainerHigh`, текст → `onSurface`, плейсхолдер/иконки → `onSurfaceVariant` (spec-роли search bar); сепараторы хрома → `outlineVariant`; M3 navigation bar (индикатор, поведение) — нужен симулятор | [ ] |
 | Экран чата: бабблы (`ChatMessageBubbleItemNode`) | container-роли: исходящие через `M3RecolorInputs`, входящие → `surfaceContainerHigh` (светлая+тёмная, alpha 0.9 stock сохранена); форма stock осознанно (M3 бабблы чата не задаёт); скролл не тронут (только значения темы) | [x] |
@@ -79,10 +84,11 @@
 | Профиль/контакты, поиск | plain-путь — база темы (`profilePanePresentationData` возвращает base; `profilePaneTheme`/`profileCardTheme` наследуют `m3Active`/`forceSync`/`starGift`; сепараторы → `outlineVariant`); colored-путь — peer-цвета поверх `base.list`; FAB-меню где применимо — follow-up | [ ] |
 | Контекстные меню (`ContextActionsContainerNode`) | shape extraSmall 4 + контейнер `surfaceContainer` (alpha 0.78 stock сохранена) | [x] |
 | Split button, button groups | новые компоненты, владельцы не определены — follow-up | [ ] |
-| Индикаторы загрузки | stock-индикаторы берут accent из темы и перекрашиваются сидом (`ChatListController.swift:7141` `foregroundColor: itemAccentColor`); wavy progress — новый компонент, follow-up | [ ] |
+| Индикаторы загрузки | stock-индикаторы берут accent из темы и перекрашиваются сидом; wavy progress — `M3WavyProgressNode` (волна + трек, слабый таргет `CADisplayLink`, старт только когда видим) в `ChatListEmptyNode` и `ItemListLoadingIndicatorEmptyStateItem`; покадровая проверка — симулятор/CI | [x] |
 | Пустые состояния | тексты — цвета темы (перекрашиваются сидом); M3-композиция (иллюстрация + headline/body/action) — поскриновые решения, нужен симулятор | [ ] |
 | Свитчи (`SwitchNode` = нативный UISwitch) | pill-геометрия платформы + цвета `itemSwitchColors` через деривацию; точные метрики M3 — отступление 4 | [x] |
-| Слайдеры/segmented | кастомная геометрия, вслепую не менять — нужен симулятор | [ ] |
+| Segmented: M3-маппинг | выбранный сегмент — контейнерный тон (никогда цвет трека), текст — on-surface, пресс — `M3StateLayer.pressed`; геометрия stock (кастомную вслепую не менять) | [x] |
+| Слайдеры | кастомная геометрия, вслепую не менять — нужен симулятор | [ ] |
 
 ## Отступления от спеки (осознанные, списком)
 

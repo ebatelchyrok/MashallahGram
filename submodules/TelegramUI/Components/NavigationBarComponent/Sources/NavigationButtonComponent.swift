@@ -125,6 +125,24 @@ final class NavigationButtonComponent: Component {
             self.component?.pressed(self)
         }
 
+        /// The overlay follows the button's own shape: an explicit layer
+        /// radius when the button sets one, otherwise the pill the bar's
+        /// buttons use. Never a fixed pill regardless of shape.
+        private func resolvedOverlayCornerRadius() -> CGFloat {
+            if self.layer.cornerRadius > 0.0 {
+                return self.layer.cornerRadius
+            }
+            return floor(self.bounds.height / 2.0)
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            if let overlay = self.pressOverlayView {
+                overlay.frame = self.bounds
+                overlay.layer.cornerRadius = self.resolvedOverlayCornerRadius()
+            }
+        }
+
         private func setPressOverlayVisible(_ visible: Bool, color: UIColor) {
             if visible {
                 let overlay: UIView
@@ -133,11 +151,12 @@ final class NavigationButtonComponent: Component {
                 } else {
                     overlay = UIView()
                     overlay.isUserInteractionEnabled = false
+                    overlay.layer.masksToBounds = true
                     self.pressOverlayView = overlay
                     self.insertSubview(overlay, at: 0)
                 }
                 overlay.backgroundColor = color
-                overlay.layer.cornerRadius = floor(self.bounds.height / 2.0)
+                overlay.layer.cornerRadius = self.resolvedOverlayCornerRadius()
                 overlay.frame = self.bounds
                 overlay.alpha = 1.0
             } else if let overlay = self.pressOverlayView {

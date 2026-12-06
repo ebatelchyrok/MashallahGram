@@ -31,6 +31,7 @@ public final class ItemListLoadingIndicatorEmptyStateItemNode: ItemListControlle
         didSet {
             self.indicator.type = .custom(self.theme.list.itemAccentColor, 40.0, 2.0, false)
             self.wavy.lineColor = self.theme.list.itemAccentColor
+            self.wavy.trackColor = self.theme.list.itemBlocksBackgroundColor
             self.updateIndicatorVisibility()
         }
     }
@@ -44,6 +45,7 @@ public final class ItemListLoadingIndicatorEmptyStateItemNode: ItemListControlle
         self.indicator = ActivityIndicator(type: .custom(theme.list.itemAccentColor, 22.0, 2.0, false))
         self.wavy = M3WavyProgressNode()
         self.wavy.lineColor = theme.list.itemAccentColor
+        self.wavy.trackColor = theme.list.itemBlocksBackgroundColor
         
         super.init()
         
@@ -57,7 +59,11 @@ public final class ItemListLoadingIndicatorEmptyStateItemNode: ItemListControlle
         self.indicator.isHidden = m3
         self.wavy.isHidden = !m3
         if m3 {
-            self.wavy.startAnimating()
+            // Pre-hierarchy the link would tick on detached layers:
+            // willEnterHierarchy starts it once the node is on screen.
+            if self.wavy.isNodeLoaded {
+                self.wavy.startAnimating()
+            }
         } else {
             self.wavy.stopAnimating()
         }

@@ -3,6 +3,7 @@ import Display
 import UIKit
 import AsyncDisplayKit
 import TelegramPresentationData
+import MashallahM3
 
 private let textFont = Font.regular(14.0)
 private let selectedTextFont = Font.semibold(14.0)
@@ -56,16 +57,22 @@ public final class SegmentedControlTheme: Equatable {
 public extension SegmentedControlTheme {
     convenience init(theme: PresentationTheme) {
         if theme.m3Active {
-            // M3 segmented buttons: container + selected segment follow the
-            // tonal roles, text the on-surface role, dividers outlineVariant.
+            // M3 segmented buttons: the track is the surface-container role,
+            // the selected segment a container tone, text the on-surface role,
+            // dividers outlineVariant. fills = [primaryContainer,
+            // secondaryContainer, ...] (M3RecolorInputs), so the selection is
+            // never the track color — even single-fill bubbles fall back to a
+            // distinct container tone. Text contrast holds by tone
+            // construction (on-surface 10 on 90+ light / 90 on <=30 dark).
             let fills = theme.chat.message.outgoing.bubble.withWallpaper.fill
+            let selectedFill = fills.count > 1 ? fills[1] : (fills.first ?? theme.list.itemCheckColors.fillColor)
             self.init(
                 backgroundColor: theme.rootController.navigationSearchBar.inputFillColor,
-                foregroundColor: fills.count > 1 ? fills[1] : theme.rootController.navigationSearchBar.inputFillColor,
+                foregroundColor: selectedFill,
                 shadowColor: .clear,
                 textColor: theme.rootController.navigationSearchBar.inputTextColor,
                 dividerColor: theme.list.itemBlocksSeparatorColor,
-                pressOverlayColor: theme.list.itemPrimaryTextColor.withAlphaComponent(0.1)
+                pressOverlayColor: theme.list.itemPrimaryTextColor.withAlphaComponent(CGFloat(MashallahM3.M3StateLayer.pressed))
             )
         } else {
             self.init(backgroundColor: theme.rootController.navigationBar.segmentedBackgroundColor, foregroundColor: theme.rootController.navigationBar.segmentedForegroundColor, shadowColor: .black, textColor: theme.rootController.navigationBar.segmentedTextColor, dividerColor: theme.rootController.navigationBar.segmentedDividerColor)
