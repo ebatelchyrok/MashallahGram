@@ -1,8 +1,21 @@
 name: SAM22-sim
 
-# Редкая ручная сборка Этапа 0: simulator IPA как артефакт, БЕЗ релиза.
-# Запуск только вручную (workflow_dispatch), максимум ОДИН раз для приёмки SAM-22.
-# Стоимость: macOS-биллинг x10, debug_sim ~200-450 billed-min. Не запускать для итераций.
+# Тяжёлый контур CI (SAM-69): simulator IPA как артефакт, БЕЗ релиза.
+# Триггеры: workflow_dispatch (ручной, было), workflow_call (гейт для
+# autoupdate-watcher: вызов на ветке update/<tag>), pull_request
+# (types: opened/synchronize/reopened/labeled) на ветки custom/master/dev.
+# На PR запуск идёт только с лейблом heavy-ci (см. if в job sim);
+# без лейбла job скипается и macOS-раннер не занимается.
+# paths-ignore НЕТ сознательно: для labeled-событий файлового диффа нет,
+# фильтр ненадёжен; экономия на docs-PR — ручная (лейбл просто не ставят).
+# Nightly-cron нет сознательно: macOS-биллинг x10, кэш согревает повторный
+# labeled-запуск, cron жег бы минуты каждую ночь.
+# Замер cold/warm (честно, из CI после мержа): cold = первый labeled-прогон
+# после мержа SAM-69, warm = второй прогон на том же кэше. Шаг
+# "Report billed minutes" печатает wall-clock и оценку billed-min
+# (macOS x10, округление вверх); цифры ниже — TBD до двух пост-мерж прогонов.
+# cold: TBD billed-min (wall TBD мин); warm: TBD billed-min (wall TBD мин).
+# Быстрый контур на каждый PR — pr-fast.yml (минуты на ubuntu).
 
 on:
   workflow_dispatch:
@@ -11,9 +24,25 @@ on:
         description: 'Upstream tag to build (default: current checkout)'
         required: false
         default: ''
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Upstream tag to build (default: current checkout)'
+        required: false
+        type: string
+        default: ''
+  pull_request:
+    branches: [custom, master, dev]
+    types: [opened, synchronize, reopened, labeled]
+
+concurrency:
+  group: sam22-sim-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   sim:
+    # На PR — только с лейблом heavy-ci; остальные триггеры идут безусловно.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'heavy-ci')
     runs-on: macos-15
 
     steps:
@@ -21,6 +50,9 @@ jobs:
         with:
           submodules: 'recursive'
           fetch-depth: '0'
+
+      - name: Record build start time
+        run: echo "BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set active Xcode path
         run: |
@@ -45,9 +77,11 @@ jobs:
       - name: Bazel cache
         uses: actions/cache@v4
         with:
-          path: ~/.cache/bazel
-          key: bazel-sim-${{ hashFiles('MODULE.bazel', '.bazelrc', 'versions.json') }}
-          restore-keys: bazel-sim-
+          # Тот же BAZEL_USER_ROOT, с которым идёт сборка ниже: раньше
+          # кэшировался ~/.cache/bazel и на прогрев не влиял.
+          path: /private/var/tmp/_bazel_containerhost
+          key: sim-bazel-${{ hashFiles('MODULE.bazel', '.bazelrc', 'versions.json') }}
+          restore-keys: sim-bazel-
 
       - name: Create canonical source directory
         run: |
@@ -79,3 +113,15 @@ jobs:
           name: sim-ipa
           path: /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
           retention-days: 1
+
+      - name: Report billed minutes
+        # Честный замер cold/warm для отчёта SAM-69: wall-clock шага сборки
+        # (без checkout) и оценка billed-min (macOS-биллинг x10, округление
+        # вверх). Цифры из лога этого шага перенести в header-комментарий выше:
+        # cold = первый labeled-прогон после мержа, warm = второй на том же кэше.
+        if: always()
+        run: |
+          END=$(date +%s)
+          WALL_MIN=$(( (END - BUILD_START + 59) / 60 ))
+          BILLED_MIN=$(( WALL_MIN * 10 ))
+          echo "wall-clock: ~${WALL_MIN} min -> billed (macOS x10): ~${BILLED_MIN} min"

@@ -1,24 +1,56 @@
 name: CI
 
+# Релизный лейн device-сборки (SAM-69): ручной запуск + тег build-*.
+# build.yml НЕ удалён: docs/fork/autoupdate-watcher.md фиксирует его как
+# ручной релизный лейн навсегда. От sam22-sim.yml отличается конфигурацией
+# release_arm64 и публикацией GitHub Release (IPA + dSYMs + changelog).
+# Быстрый контур на PR — pr-fast.yml; этот лейн на PR не триггерится.
 on:
-  # Экономно: сборка только вручную, чтобы не сжигать бесплатные минуты Actions.
-  # Push в master и новые ветки CI НЕ триггерят.
+  # Ручной релиз навсегда (см. autoupdate-watcher.md).
   workflow_dispatch:
+  # Тег build-<номер>: релиз с changelog от прошлого тега.
+  push:
+    tags:
+      - 'build-*'
+
+# Сериализует параллельные запуски по одному ref: два одновременных
+# gh release create по тегу build-* гонялись и второй падал на существующем
+# релизе. Релизы не отменяем (cancel-in-progress: false), а ставим в очередь.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
-    runs-on: macos-13
+    runs-on: macos-15
+    permissions:
+      contents: write
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
         with:
           submodules: 'recursive'
           fetch-depth: '0'
 
       - name: Set active Xcode path
         run: |
-          XCODE_VERSION=$(cat versions.json | python3 -c 'import json,sys;obj=json.load(sys.stdin);print(obj["xcode"]);')
-          sudo xcode-select -s /Applications/Xcode_$XCODE_VERSION.app/Contents/Developer
+          XCODE_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])')
+          if [ -d "/Applications/Xcode_${XCODE_VERSION}.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          else
+            echo "Pinned Xcode $XCODE_VERSION missing, available:"; ls /Applications | grep -i xcode
+            exit 1
+          fi
+
+      - name: Generate config from secrets
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          test -n "$TELEGRAM_API_ID" || { echo "TELEGRAM_API_ID secret empty"; exit 1; }
+          test -n "$TELEGRAM_API_HASH" || { echo "TELEGRAM_API_HASH secret empty"; exit 1; }
+          jq '.api_id=$ENV.TELEGRAM_API_ID | .api_hash=$ENV.TELEGRAM_API_HASH' \
+            build-system/appstore-configuration.json > /tmp/mashallah-config.json
 
       - name: Create canonical source directory
         run: |
@@ -41,7 +73,7 @@ jobs:
 
           BUILD_NUMBER_OFFSET="$(cat build_number_offset)"
 
-          export APP_VERSION=$(cat versions.json | python3 -c 'import json,sys;obj=json.load(sys.stdin);print(obj["app"]);')
+          export APP_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["app"])')
           export COMMIT_COUNT=$(git rev-list --count HEAD)
           export COMMIT_COUNT="$(($COMMIT_COUNT+$BUILD_NUMBER_OFFSET))"
           export BUILD_NUMBER="$COMMIT_COUNT"
@@ -52,7 +84,7 @@ jobs:
           python3 -u build-system/Make/Make.py \
             --bazelUserRoot="$BAZEL_USER_ROOT" \
             build \
-            --configurationPath="build-system/appstore-configuration.json" \
+            --configurationPath="/tmp/mashallah-config.json" \
             --codesigningInformationPath=build-system/fake-codesigning \
             --configuration=release_arm64 \
             --buildNumber="$BUILD_NUMBER"
@@ -72,37 +104,43 @@ jobs:
           done
           zip -r "./$OUTPUT_PATH/Telegram.DSYMs.zip" build/DSYMs 1>/dev/null
 
-      - name: Create Release
-        id: create_release
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: build-${{ env.BUILD_NUMBER }}
-          release_name: Telegram ${{ env.APP_VERSION }} (${{ env.BUILD_NUMBER }})
-          body: |
-            An unsigned build of Telegram for iOS ${{ env.APP_VERSION }} (${{ env.BUILD_NUMBER }})
-          draft: false
-          prerelease: false
+      - name: Generate changelog
+        run: |
+          cd /Users/Shared/telegram-ios
+          # Прошлый тег: ближайший тег до HEAD. Если сам HEAD затеган
+          # (сборка прямо на теге) — ищем от HEAD^, иначе диапазон был бы пуст.
+          # Без тегов вообще — вся история: диапазон ROOT..HEAD пропускал бы
+          # корневой коммит (off-by-one), поэтому листим HEAD целиком.
+          if git describe --tags --abbrev=0 --exact-match HEAD >/dev/null 2>&1; then
+            FROM=HEAD^
+          else
+            FROM=HEAD
+          fi
+          if PREV_TAG=$(git describe --tags --abbrev=0 "$FROM" 2>/dev/null); then
+            RANGE="${PREV_TAG}..HEAD"
+          else
+            RANGE=HEAD
+          fi
+          {
+            echo "Telegram ${{ env.APP_VERSION }} (${{ env.BUILD_NUMBER }})"
+            echo
+            git log "${RANGE}" --format='- %h %s'
+          } > "$GITHUB_WORKSPACE/CHANGELOG.md"
+          cat "$GITHUB_WORKSPACE/CHANGELOG.md"
 
-      - name: Upload Release IPA
-        id: upload-release-ipa 
-        uses: actions/upload-release-asset@v1
+      - name: Create Release and upload assets
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
-          asset_name: Telegram.ipa
-          asset_content_type: application/zip
-
-      - name: Upload Release DSYM
-        id: upload-release-dsym 
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: /Users/Shared/telegram-ios/build/artifacts/Telegram.DSYMs.zip
-          asset_name: Telegram.DSYMs.zip
-          asset_content_type: application/zip
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="build-${{ env.BUILD_NUMBER }}"
+          fi
+          gh release create "$TAG" \
+            --title "Telegram ${{ env.APP_VERSION }} (${{ env.BUILD_NUMBER }})" \
+            --notes-file CHANGELOG.md
+          gh release upload "$TAG" \
+            /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa \
+            /Users/Shared/telegram-ios/build/artifacts/Telegram.DSYMs.zip
