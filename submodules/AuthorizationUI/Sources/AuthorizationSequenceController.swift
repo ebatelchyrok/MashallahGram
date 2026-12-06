@@ -262,8 +262,8 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                                 let text: String
                                 var actions: [TextAlertAction] = []
                                 switch error {
-                                    case .limitExceeded:
-                                        text = strongSelf.presentationData.strings.Login_CodeFloodError
+                                    case let .limitExceeded(info):
+                                        text = "\(strongSelf.presentationData.strings.Login_CodeFloodError) [code=\(info.0) description=\(info.1)]"
                                         actions.append(TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {}))
                                     case .invalidPhoneNumber:
                                         text = strongSelf.presentationData.strings.Login_InvalidPhoneError
@@ -728,8 +728,8 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
 
                             let text: String
                             switch error {
-                                case .limitExceeded:
-                                    text = strongSelf.presentationData.strings.Login_CodeFloodError
+                                case let .limitExceeded(info):
+                                    text = "\(strongSelf.presentationData.strings.Login_CodeFloodError) [code=\(info.0) description=\(info.1)]"
                                 case .invalidPhoneNumber:
                                     text = strongSelf.presentationData.strings.Login_InvalidPhoneError
                                 case .phoneLimitExceeded:
