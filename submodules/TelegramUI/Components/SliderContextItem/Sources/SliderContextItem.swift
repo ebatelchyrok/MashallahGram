@@ -83,7 +83,7 @@ private final class SliderContextItemNode: ASDisplayNode, ContextMenuCustomNode,
         self.foregroundNode = ASDisplayNode()
         self.foregroundNode.clipsToBounds = true
         self.foregroundNode.isAccessibilityElement = false
-        self.foregroundNode.backgroundColor = UIColor(rgb: 0xffffff)
+        self.foregroundNode.backgroundColor = presentationData.theme.m3Active ? presentationData.theme.list.itemCheckColors.fillColor : UIColor(rgb: 0xffffff)
         self.foregroundNode.isUserInteractionEnabled = false
         
         self.foregroundTextNode = ImmediateAnimatedCountLabelNode()

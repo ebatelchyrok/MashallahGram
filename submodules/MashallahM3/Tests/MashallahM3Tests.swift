@@ -139,5 +139,40 @@ final class MashallahM3Tests: XCTestCase {
         XCTAssertEqual(M3Spring.defaultSpatial.absoluteDamping(), 0.9 * 2.0 * 700.0.squareRoot(), accuracy: 1e-9)
         let accelerate = M3Easing.emphasizedAccelerate
         XCTAssertEqual([accelerate.0, accelerate.1, accelerate.2, accelerate.3], [0.3, 0.0, 0.8, 0.15])
+
+        // Spec properties, not echoed literals: absolute damping inverts to the
+        // published ratio for every preset (the conversion platform spring APIs
+        // require — see M3Spring.absoluteDamping).
+        for spring in [M3Spring.default, .defaultSpatial, .fast, .fastSpatial, .slow, .slowSpatial] {
+            XCTAssertEqual(spring.absoluteDamping() / (2.0 * spring.stiffness.squareRoot()), spring.damping, accuracy: 1e-9)
+        }
+        // Stiffness tiers: fast > default > slow; spatial twins share stiffness.
+        XCTAssertGreaterThan(M3Spring.fast.stiffness, M3Spring.default.stiffness)
+        XCTAssertGreaterThan(M3Spring.default.stiffness, M3Spring.slow.stiffness)
+        XCTAssertEqual(M3Spring.fastSpatial.stiffness, M3Spring.fast.stiffness)
+        XCTAssertEqual(M3Spring.slowSpatial.stiffness, M3Spring.slow.stiffness)
+        XCTAssertEqual(M3Spring.defaultSpatial.damping, 0.9, accuracy: 1e-9)
+        // Settling order from linear-system physics (ts ~ 4/(zeta*wn)): fast
+        // settles first, slow last.
+        func settling(_ s: M3Spring) -> Double { 4.0 / (s.damping * s.stiffness.squareRoot()) }
+        XCTAssertLessThan(settling(M3Spring.fast), settling(M3Spring.default))
+        XCTAssertLessThan(settling(M3Spring.default), settling(M3Spring.slow))
+        // Easing shape via independent cubic-bezier evaluation at t = 0.5
+        // (y = 0.375*y1 + 0.375*y2 + 0.125): emphasized starts fast, the
+        // accelerate curve exits slow, standard sits between.
+        func midY(_ c: (Double, Double, Double, Double)) -> Double { 0.375 * c.1 + 0.375 * c.3 + 0.125 }
+        XCTAssertGreaterThan(midY(M3Easing.emphasized), 0.7)
+        XCTAssertLessThan(midY(M3Easing.emphasizedAccelerate), 0.25)
+        XCTAssertGreaterThan(midY(M3Easing.emphasized), midY(M3Easing.standard))
+        XCTAssertGreaterThan(midY(M3Easing.standard), midY(M3Easing.emphasizedAccelerate))
+        // Duration grid: 4 tiers x 4 steps, 50 ms rhythm inside tiers with the
+        // single 100 ms break into extraLong (the published M3 duration scale).
+        let grid = [M3MotionDuration.short1, .short2, .short3, .short4, .medium1, .medium2, .medium3, .medium4, .long1, .long2, .long3, .long4, .extraLong1, .extraLong2, .extraLong3, .extraLong4]
+        XCTAssertEqual(grid.count, 16)
+        XCTAssertEqual(Set(grid).count, 16)
+        for i in 0 ..< grid.count - 1 {
+            XCTAssertLessThan(grid[i], grid[i + 1])
+            XCTAssertEqual(grid[i + 1] - grid[i], i == 11 ? 0.10 : 0.05, accuracy: 1e-9)
+        }
     }
 }

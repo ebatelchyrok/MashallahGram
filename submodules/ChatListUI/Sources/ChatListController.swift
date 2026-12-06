@@ -101,6 +101,8 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     }
     
     private var validLayout: ContainerViewLayout?
+    /// M3 Expressive FAB (floating compose). Stock keeps the nav-bar icon.
+    private var m3FabButton: HighlightableButton?
     
     public let context: AccountContext
     private let controlsHistoryPreload: Bool
@@ -439,13 +441,15 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                         }
                     )
                     
-                    self.primaryContext?.rightButton = NavigationBarComponent.Button(id: "compose",
-                        content: .icon(imageName: "Chat List/ComposeIcon"),
-                        tint: .accent,
-                        action: { [weak self] _ in
-                            self?.composePressed()
-                        }
-                    )
+                    if !self.presentationData.theme.m3Active {
+                        self.primaryContext?.rightButton = NavigationBarComponent.Button(id: "compose",
+                            content: .icon(imageName: "Chat List/ComposeIcon"),
+                            tint: .accent,
+                            action: { [weak self] _ in
+                                self?.composePressed()
+                            }
+                        )
+                    }
                     
                     //let backBarButtonItem = UIBarButtonItem(title: self.presentationData.strings.DialogList_Title, style: .plain, target: nil, action: nil)
                     //backBarButtonItem.accessibilityLabel = self.presentationData.strings.Common_Back
@@ -3470,6 +3474,52 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         let navigationBarHeight: CGFloat = 0.0
         
         self.chatListDisplayNode.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, visualNavigationHeight: navigationBarHeight, cleanNavigationBarHeight: navigationBarHeight, storiesInset: 0.0, transition: transition)
+        
+        self.updateM3Fab(layout: layout, transition: transition)
+    }
+    
+    /// M3 Expressive FAB: a floating compose action (medium 48pt, container
+    /// shape 16, primary-container tones) over the chat list. Only while M3 is
+    /// on; the stock nav-bar compose icon stays hidden then to avoid a duplicate.
+    private func updateM3Fab(layout: ContainerViewLayout, transition: ContainedViewLayoutTransition) {
+        guard self.isViewLoaded else {
+            return
+        }
+        let theme = self.presentationData.theme
+        var showFab = false
+        if case let .chatList(groupId) = self.location, groupId == .root, theme.m3Active, !self.previewing, !self.chatListDisplayNode.isEditing, self.chatListDisplayNode.searchDisplayController == nil {
+            showFab = true
+        }
+        guard showFab else {
+            if let button = self.m3FabButton {
+                button.removeFromSuperview()
+                self.m3FabButton = nil
+            }
+            return
+        }
+        let button: HighlightableButton
+        if let current = self.m3FabButton {
+            button = current
+        } else {
+            button = HighlightableButton(frame: CGRect())
+            button.addTarget(self, action: #selector(self.m3FabPressed), for: .touchUpInside)
+            self.m3FabButton = button
+            self.view.addSubview(button)
+        }
+        let fills = theme.chat.message.outgoing.bubble.withWallpaper.fill
+        let container = fills.first ?? theme.list.itemCheckColors.fillColor
+        let content = theme.chat.message.outgoing.primaryTextColor
+        button.backgroundColor = container
+        button.layer.cornerRadius = 16.0
+        button.m3PressOverlayColor = content.withAlphaComponent(0.1)
+        button.setImage(generateTintedImage(image: UIImage(bundleImageName: "Chat List/ComposeIcon"), color: content), for: .normal)
+        let fabSize: CGFloat = 48.0
+        let fabFrame = CGRect(origin: CGPoint(x: layout.size.width - layout.safeInsets.right - 16.0 - fabSize, y: layout.size.height - layout.safeInsets.bottom - 16.0 - fabSize), size: CGSize(width: fabSize, height: fabSize))
+        transition.updateFrame(view: button, frame: fabFrame)
+    }
+    
+    @objc private func m3FabPressed() {
+        self.composePressed()
     }
     
     override public func navigationStackConfigurationUpdated(next: [ViewController]) {

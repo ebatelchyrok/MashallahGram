@@ -4,6 +4,18 @@ import AsyncDisplayKit
 import UIKitRuntimeUtils
 
 open class HighlightableButton: HighlightTrackingButton {
+    /// M3 pressed state layer: when set, highlight shows this color as an
+    /// overlay instead of the stock 0.4 alpha dim (nil = stock behavior).
+    public var m3PressOverlayColor: UIColor? {
+        didSet {
+            if self.m3PressOverlayColor == nil {
+                self.pressOverlayView?.removeFromSuperview()
+                self.pressOverlayView = nil
+            }
+        }
+    }
+    private var pressOverlayView: UIView?
+    
     override public init(frame: CGRect) {
         super.init(frame: frame)
         
@@ -11,7 +23,9 @@ open class HighlightableButton: HighlightTrackingButton {
         self.legacyAdjustsImageWhenDisabled = false
         self.internalHighligthedChanged = { [weak self] highlighted in
             if let strongSelf = self {
-                if highlighted {
+                if let overlayColor = strongSelf.m3PressOverlayColor {
+                    strongSelf.setPressOverlayVisible(highlighted, color: overlayColor)
+                } else if highlighted {
                     strongSelf.layer.removeAnimation(forKey: "opacity")
                     strongSelf.alpha = 0.4
                 } else {
@@ -19,6 +33,32 @@ open class HighlightableButton: HighlightTrackingButton {
                     strongSelf.layer.animateAlpha(from: 0.4, to: 1.0, duration: 0.2)
                 }
             }
+        }
+    }
+    
+    private func setPressOverlayVisible(_ visible: Bool, color: UIColor) {
+        if visible {
+            let overlay: UIView
+            if let current = self.pressOverlayView {
+                overlay = current
+            } else {
+                overlay = UIView()
+                overlay.isUserInteractionEnabled = false
+                overlay.layer.cornerRadius = self.layer.cornerRadius
+                overlay.layer.masksToBounds = true
+                self.pressOverlayView = overlay
+                self.insertSubview(overlay, at: 0)
+            }
+            overlay.backgroundColor = color
+            overlay.frame = self.bounds
+            overlay.alpha = 1.0
+        } else if let overlay = self.pressOverlayView {
+            overlay.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, completion: { [weak self, weak overlay] _ in
+                if self?.pressOverlayView === overlay {
+                    overlay?.removeFromSuperview()
+                    self?.pressOverlayView = nil
+                }
+            })
         }
     }
     
@@ -32,12 +72,39 @@ open class HighlightTrackingButtonNode: ASButtonNode {
     
     public var highligthedChanged: (Bool) -> Void = { _ in }
     
+    /// M3 pressed state layer: when set, highlight shows this color as an
+    /// overlay instead of the stock alpha dim (nil = stock behavior).
+    public var m3PressOverlayColor: UIColor?
+    private let pressOverlayNode = ASDisplayNode()
+    
     private let pointerStyle: PointerStyle?
     public var pointerInteraction: PointerInteraction?
     
     public init(pointerStyle: PointerStyle? = nil) {
         self.pointerStyle = pointerStyle
         super.init()
+        
+        self.pressOverlayNode.isUserInteractionEnabled = false
+    }
+    
+    /// Applies `m3PressOverlayColor` for `highlighted` (no-op when nil).
+    public func setM3PressOverlayVisible(_ highlighted: Bool) {
+        guard let color = self.m3PressOverlayColor else {
+            return
+        }
+        if highlighted {
+            if self.pressOverlayNode.supernode == nil {
+                self.insertSubnode(self.pressOverlayNode, at: 0)
+            }
+            self.pressOverlayNode.backgroundColor = color
+            self.pressOverlayNode.cornerRadius = self.cornerRadius
+            self.pressOverlayNode.frame = self.bounds
+            self.pressOverlayNode.alpha = 1.0
+        } else if self.pressOverlayNode.supernode != nil {
+            self.pressOverlayNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, completion: { [weak self] _ in
+                self?.pressOverlayNode.removeFromSupernode()
+            })
+        }
     }
     
     open override func didLoad() {
@@ -91,7 +158,9 @@ open class HighlightableButtonNode: HighlightTrackingButtonNode {
         
         self.highligthedChanged = { [weak self] highlighted in
             if let strongSelf = self, !strongSelf.isImplicitlyDisabled {
-                if highlighted {
+                if strongSelf.m3PressOverlayColor != nil {
+                    strongSelf.setM3PressOverlayVisible(highlighted)
+                } else if highlighted {
                     strongSelf.layer.removeAnimation(forKey: "opacity")
                     strongSelf.alpha = 0.4
                 } else {

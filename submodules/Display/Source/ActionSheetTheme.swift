@@ -25,8 +25,12 @@ public final class ActionSheetControllerTheme: Equatable {
     /// Item-group container corner radius. Stock 16; M3 sheet container = 28
     /// (`M3Shape.extraLarge`), set by the theme mapping when the M3 flag is on.
     public let groupCornerRadius: CGFloat
+    /// Overlay motion (present/dismiss). Stock = pre-M3 behavior; the M3 mapping
+    /// supplies emphasized/accelerate from the motion tokens. Only the media
+    /// curve and duration are read — stock curves contribute no media timing.
+    public let motion: M3MotionStyle
     
-    public init(dimColor: UIColor, backgroundType: ActionSheetControllerThemeBackgroundType, itemBackgroundColor: UIColor, itemHighlightedBackgroundColor: UIColor, standardActionTextColor: UIColor, destructiveActionTextColor: UIColor, disabledActionTextColor: UIColor, primaryTextColor: UIColor, secondaryTextColor: UIColor, controlAccentColor: UIColor, controlColor: UIColor, switchFrameColor: UIColor, switchContentColor: UIColor, switchHandleColor: UIColor, baseFontSize: CGFloat, groupCornerRadius: CGFloat = 16.0) {
+    public init(dimColor: UIColor, backgroundType: ActionSheetControllerThemeBackgroundType, itemBackgroundColor: UIColor, itemHighlightedBackgroundColor: UIColor, standardActionTextColor: UIColor, destructiveActionTextColor: UIColor, disabledActionTextColor: UIColor, primaryTextColor: UIColor, secondaryTextColor: UIColor, controlAccentColor: UIColor, controlColor: UIColor, switchFrameColor: UIColor, switchContentColor: UIColor, switchHandleColor: UIColor, baseFontSize: CGFloat, groupCornerRadius: CGFloat = 16.0, motion: M3MotionStyle = .stockSheet) {
         self.dimColor = dimColor
         self.backgroundType = backgroundType
         self.itemBackgroundColor = itemBackgroundColor
@@ -43,6 +47,7 @@ public final class ActionSheetControllerTheme: Equatable {
         self.switchHandleColor = switchHandleColor
         self.baseFontSize = min(26.0, baseFontSize)
         self.groupCornerRadius = groupCornerRadius
+        self.motion = motion
     }
     
     public static func ==(lhs: ActionSheetControllerTheme, rhs: ActionSheetControllerTheme) -> Bool {
@@ -92,6 +97,9 @@ public final class ActionSheetControllerTheme: Equatable {
             return false
         }
         if lhs.groupCornerRadius != rhs.groupCornerRadius {
+            return false
+        }
+        if lhs.motion != rhs.motion {
             return false
         }
         return true
