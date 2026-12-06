@@ -17,18 +17,24 @@
 - [x] Живой путь: `updatedPresentationData` подписан на `experimentalUISettings`
   и прокидывает `m3:` — смена сида/тумблера перекрашивает без рестарта.
 - [x] Гейт компонентов: `PresentationTheme.m3Active` (default false, ставит
-  только `applyMashallahM3`). `withUpdated`-копии флаг сбрасывают — осознанно:
-  деградация только shape (цвета уже запечены в копии), не краш.
+  только `applyMashallahM3`). `withUpdated`-копии и `withModalBlocksBackground`
+  флаг наследуют (цвета M3-запечены — иначе shape-гейты отваливались бы
+  в производных темах).
 - [x] Bubbleless-путь (`makeBubblelessPresentationTheme` → оба вызова
   `bubblelessPresentationData`) прокидывает `m3:`; `ChatLook`-превью кастомных
   тем оставлены без M3 осознанно.
-- [ ] Follow-up: явная доводка тёмных поверхностей под surfaceContainer-лесенку
-  (сейчас тёмная база stock + M3-акценты, без послойных surface-тонов).
+- [x] Тёмные поверхности под surfaceContainer-лесенкой
+  (`applyMashallahM3DarkSurfaces` в `MakePresentationTheme.swift`, только dark):
+  grouped-ячейки/модальные фоны/закреп чат-листа → `surfaceContainerLow` (тон 10),
+  модальные ячейки → `surfaceContainer` (тон 12). Чёрные страницы нетронуты
+  (AMOLED-путь + паттерн M3-on-OLED: surface чёрный, элевация — тональными
+  контейнерами). Порядок элевации stock (страница < ячейки < модалки) сохранён.
 - [ ] Осознанное отступление: `.neutral/.neutralNight` вне M3 (выбранный
   пользователем серый режим бабблов; seed его не ломает).
 - [ ] Осознанное отступление: полный per-role маппинг surfaceContainer-лесенки
   на сотни полей `PresentationTheme` не разведён — против правила «тонкий
-  патч-слой»; поверхности идут через существующую деривацию от accent.
+  патч-слой»; поверхности идут через существующую деривацию от accent
+  (исключение: тёмная лесенка из 5 полей строкой выше).
 
 ## Токены (`MashallahExpressive.swift`: `md.sys.*`)
 
@@ -44,17 +50,17 @@
 | Экран / компонент | Раздел спеки M3 Expressive | Статус |
 |---|---|---|
 | FAB списка чатов (`ChatListUI/.../ChatListController.swift:442` nav-кнопка → `composePressed()` :4793) | FAB medium 48, контейнер primaryContainer, форма 16; новый overlay-узел — только с симулятором | [ ] |
-| Sheets (`ActionSheetController` → GroupNode) | sheet container extraLarge 28 через `ActionSheetControllerTheme.groupCornerRadius`, гейт `m3Active` | [x] |
-| Диалоги (`AlertController` → containerNode) | dialog container extraLarge 28 через `AlertControllerTheme.containerCornerRadius`, гейт `m3Active` | [x] |
+| Sheets (`ActionSheetController` → GroupNode) | shape extraLarge 28 + контейнер `surfaceContainer` (alpha 0.8 stock сохранена; `opaqueItemBackgroundColor` тоже, он фон sheet-экранов) | [x] |
+| Диалоги (`AlertController` → containerNode) | shape extraLarge 28; цвет делит поле sheets (`surfaceContainer`) — на рунг ниже spec-роли `surfaceContainerHigh`, см. отступление 7 | [x] |
 | Press/ripple (`HighlightableButton:16`, ячейки списков) | state-layer pressed 0.10 вместо alpha 0.4 | [ ] |
 | Motion в компонентах | `M3MotionDuration`/`M3Easing`/`M3Spring`, hero-переходы | [ ] |
-| Список чатов, поиск (`SearchBarNode`, pill) | search bar, M3 navigation bar | [ ] |
-| Экран чата: бабблы (`ChatMessageBubbleItemNode`) | shape-наборы, container-роли; скролл не ломать | [ ] |
-| Панель ввода (`ChatTextInputPanelNode`) | text field, icon buttons, shape morphing | [ ] |
+| Список чатов, поиск (`SearchBarNode`, pill) | search bar: контейнер → `surfaceContainerHigh` (spec-роль), сепараторы хрома (таб/nav/поиск) → `outlineVariant`; M3 navigation bar (индикатор, поведение) — нужен симулятор | [ ] |
+| Экран чата: бабблы (`ChatMessageBubbleItemNode`) | container-роли: исходящие через `M3RecolorInputs`, входящие → `surfaceContainerHigh` (dark, alpha 0.9 stock сохранена); форма stock осознанно (M3 бабблы чата не задаёт); скролл не тронут (только значения темы) | [x] |
+| Панель ввода (`ChatTextInputPanelNode`) | поле → `surfaceContainerHighest` (spec filled text field, alpha stock 0.95/0.8), сепараторы → `outlineVariant`; icon buttons/shape morphing — нужен симулятор | [ ] |
 | Медиавьюер (`GalleryController`) | expressive app bar, scrim только как media-overlay | [ ] |
-| Настройки и подразделы (`SettingsRows`, 12 секций) | list, switch, slider, segmented по спеке | [ ] |
-| Профиль/контакты, поиск | list, FAB-меню где применимо | [ ] |
-| Контекстные меню (`ContextActionsContainerNode`) | menu container extraSmall 4, запечено в `contextMenu.containerCornerRadius` | [x] |
+| Настройки и подразделы (`SettingsRows`, 12 секций) | list (сепараторы → `outlineVariant`), switch готов; slider/segmented — нужен симулятор | [ ] |
+| Профиль/контакты, поиск | list (сепараторы → `outlineVariant`), FAB-меню где применимо — follow-up | [ ] |
+| Контекстные меню (`ContextActionsContainerNode`) | shape extraSmall 4 + контейнер `surfaceContainer` (alpha 0.78 stock сохранена) | [x] |
 | Split button, button groups | новые компоненты, владельцы не определены — follow-up | [ ] |
 | Индикаторы загрузки | loading indicator, wavy progress | [ ] |
 | Пустые состояния | empty states, следующий шаг вместо иллюстрации | [ ] |
@@ -69,3 +75,17 @@
    нод чата и навигации рискует сборкой и 60fps скролла.
 4. Свитчи — платформенный UISwitch (pill-геометрия iOS, цвета из темы), а не
    точные метрики M3 (трек 52×32, тамб 16/24): нативный контрол оставлен осознанно.
+5. Входящие бабблы — нейтральный контейнер (`surfaceContainerHigh`, dark) по
+   паттерну first-party M3-expressive чата; форма бабблов stock (M3 бабблы чата
+   не задаёт, острый угол — идентичность продукта).
+6. Сепараторы списков — `outlineVariant` (светлая/тёмная); точное попадание
+   оттенка проверяется скриншотами CI.
+7. Диалог делит контейнер sheets (`surfaceContainer` вместо spec
+   `surfaceContainerHigh`): отдельное поле + маппинг в `AlertControllerTheme`
+   не вводили, чтобы не раздувать слой (один рунг разницы на маленькой
+   карточке). Sheets и меню — точные spec-роли; stock-прозрачности
+   (0.8/0.78) сохранены.
+8. Поиск-бар — `surfaceContainerHigh`, поле ввода — `surfaceContainerHighest`:
+   точные контейнерные роли спеки (search bar / filled text field); фоны
+   нав-/таб-баров не тронуты (общий blur-источник, решается только с визуальной
+   проверкой).

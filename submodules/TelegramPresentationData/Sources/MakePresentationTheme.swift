@@ -177,8 +177,10 @@ public func makePresentationTheme(mediaBox: MediaBox, themeReference: Presentati
 
 /// Mashallah M3 hook. Builds the override from experimental settings; nil = off.
 /// The recolour reuses the stock accent/bubble machinery (.attheme path), so a
-/// seed change repaints the client with no component edits. Full per-role mapping
-/// (tertiary/outline/surface-container) is phase 2 after the first green build.
+/// seed change repaints the client with no component edits. Separators use
+/// outlineVariant, sheet/menu containers surfaceContainer, dark list/chat
+/// surfaces the ladder, incoming bubbles the neutral container; full per-role
+/// mapping stays out (thin patch layer).
 public func m3OverrideFromExperimentalSettings(_ settings: ExperimentalUISettings) -> MashallahM3.M3Override? {
     guard settings.m3EnabledOverride == true else {
         return nil
@@ -216,8 +218,80 @@ private func applyMashallahM3(to theme: PresentationTheme, override m3: Mashalla
     } else {
         result = customizeDefaultDayTheme(theme: theme, editing: true, title: nil, accentColor: accent, outgoingAccentColor: nil, backgroundColors: [], bubbleColors: inputs.bubbleArgb, animateBubbleColors: false, wallpaper: nil, serviceBackgroundColor: nil)
     }
+    return applyMashallahM3Surfaces(to: result, scheme: scheme, dark: dark)
+}
+
+/// SAM-54: M3 surfaces in one place. Separators use outlineVariant (quiet
+/// separation, incl. tab/nav/search/input chrome); sheet/menu containers use
+/// surfaceContainer (spec roles); search bar and input field use their spec
+/// containers; dark grouped/modal/chat surfaces use the surfaceContainer
+/// ladder so the seed repaints them. Pure-black pages stay black (AMOLED + M3-on-OLED:
+/// surface is black, elevation comes from tonal containers). Incoming bubbles
+/// are the neutral container (first-party M3-expressive chat pattern);
+/// outgoing already come from container roles via M3RecolorInputs.
+private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: MashallahM3.M3Scheme, dark: Bool) -> PresentationTheme {
+    let separator = UIColor(argb: scheme.outlineVariant)
+    var list = theme.list.withUpdated(
+        itemBlocksSeparatorColor: separator,
+        itemPlainSeparatorColor: separator
+    )
+    var chatList = theme.chatList.withUpdated(
+        itemSeparatorColor: separator
+    )
+    // M3 chrome: quiet hairlines everywhere; search bar = surfaceContainerHigh
+    // (spec container role); input field = surfaceContainerHighest (spec filled
+    // text field). Stock alphas kept (input field 0.95 dark / 0.8 light).
+    let rootController = theme.rootController.withUpdated(
+        tabBar: theme.rootController.tabBar.withUpdated(separatorColor: separator),
+        navigationBar: theme.rootController.navigationBar.withUpdated(separatorColor: separator),
+        navigationSearchBar: theme.rootController.navigationSearchBar.withUpdated(
+            backgroundColor: UIColor(argb: scheme.surfaceContainerHigh),
+            separatorColor: separator
+        )
+    )
+    var chat = theme.chat.withUpdated(
+        inputPanel: theme.chat.inputPanel.withUpdated(
+            panelSeparatorColor: separator,
+            inputBackgroundColor: UIColor(argb: scheme.surfaceContainerHighest).withAlphaComponent(dark ? 0.95 : 0.8)
+        ),
+        inputMediaPanel: theme.chat.inputMediaPanel.withUpdated(
+            panelSeparatorColor: separator
+        )
+    )
+    // Sheet/menu containers = surfaceContainer (dialog shares the sheet field —
+    // one rung below its spec role, see checklist). Stock translucency is kept
+    // (0.8 sheets, 0.78 menus, both themes).
+    let container = UIColor(argb: scheme.surfaceContainer)
+    let actionSheet = theme.actionSheet.withUpdated(
+        opaqueItemBackgroundColor: container,
+        itemBackgroundColor: container.withAlphaComponent(0.8)
+    )
+    let contextMenu = theme.contextMenu.withUpdated(
+        backgroundColor: container.withAlphaComponent(0.78)
+    )
+    contextMenu.containerCornerRadius = CGFloat(MashallahM3.M3Shape.extraSmall)
+    if dark {
+        list = list.withUpdated(
+            modalBlocksBackgroundColor: UIColor(argb: scheme.surfaceContainerLow),
+            modalPlainBackgroundColor: UIColor(argb: scheme.surfaceContainerLow),
+            itemBlocksBackgroundColor: UIColor(argb: scheme.surfaceContainerLow),
+            itemModalBlocksBackgroundColor: UIColor(argb: scheme.surfaceContainer)
+        )
+        chatList = chatList.withUpdated(
+            pinnedItemBackgroundColor: UIColor(argb: scheme.surfaceContainerLow)
+        )
+        let incomingFill = [UIColor(argb: scheme.surfaceContainerHigh).withAlphaComponent(0.9)]
+        let incomingBubble = theme.chat.message.incoming.bubble.withUpdated(
+            withWallpaper: theme.chat.message.incoming.bubble.withWallpaper.withUpdated(fill: incomingFill),
+            withoutWallpaper: theme.chat.message.incoming.bubble.withoutWallpaper.withUpdated(fill: incomingFill)
+        )
+        let message = theme.chat.message.withUpdated(
+            incoming: theme.chat.message.incoming.withUpdated(bubble: incomingBubble)
+        )
+        chat = chat.withUpdated(message: message)
+    }
+    let result = PresentationTheme(name: theme.name, index: theme.index, referenceTheme: theme.referenceTheme, overallDarkAppearance: theme.overallDarkAppearance, intro: theme.intro, passcode: theme.passcode, rootController: rootController, list: list, chatList: chatList, chat: chat, actionSheet: actionSheet, contextMenu: contextMenu, inAppNotification: theme.inAppNotification, chart: theme.chart, preview: theme.preview)
     result.m3Active = true
-    result.contextMenu.containerCornerRadius = CGFloat(MashallahM3.M3Shape.extraSmall)
     return result
 }
 
