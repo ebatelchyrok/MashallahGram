@@ -1,0 +1,126 @@
+name: PR fast
+
+# Быстрый контур CI (SAM-69): чеки на каждый PR в custom/master, минуты на ubuntu.
+# Состав контуров: быстрый — только этот workflow, обязателен на каждый PR.
+# Тяжёлый — sam22-sim.yml (dispatch + workflow_call + лейбл heavy-ci на PR).
+# Nightly-cron нет сознательно: sim-билд идёт с x10 macOS-биллингом, кэш
+# согревает labeled-запуск; см. комментарий в sam22-sim.yml.
+
+on:
+  pull_request:
+    branches: [custom, master]
+
+concurrency:
+  group: pr-fast-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  configs:
+    # Валидация конфигов сборки: JSON парсится, обязательные ключи на месте,
+    # jq-инжект API-пары работает по тому же паттерну, что в sam22-sim/build.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'false'
+          fetch-depth: '1'
+
+      - name: Validate JSON configs
+        run: |
+          python3 -c '
+          import json
+          versions = json.load(open("versions.json"))
+          for key in ("app", "xcode", "bazel", "macos"):
+              assert versions.get(key), f"versions.json: missing {key}"
+          print("versions.json:", versions)
+          for path in ("build-system/appstore-configuration.json",
+                        "build-system/template_minimal_development_configuration.json"):
+              cfg = json.load(open(path))
+              for key in ("bundle_id", "api_id", "api_hash"):
+                  assert cfg.get(key) is not None, f"{path}: missing {key}"
+              print(f"OK {path}: bundle_id={cfg['bundle_id']}")
+          '
+
+      - name: Smoke-test API pair injection
+        run: |
+          API_ID=dummy-id API_HASH=dummy-hash jq -e \
+            '.api_id=$ENV.API_ID | .api_hash=$ENV.API_HASH | .api_id=="dummy-id"' \
+            build-system/appstore-configuration.json > /dev/null \
+            && echo "jq injection pattern OK"
+
+  pins-lint:
+    # Пины согласованы (versions.json <-> раннер/Xcode/checkout) + линтер workflow:
+    # YAML-синтаксис через ruby-stdlib, запрет удалённых раннеров и архивных экшенов.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'false'
+          fetch-depth: '1'
+
+      - name: Validate workflow YAML syntax
+        run: |
+          ruby -ryaml -e 'Dir.glob(".github/workflows/*.yml").each { |f| YAML.load_file(f); puts "OK #{f}" }'
+
+      - name: Check pins and banned actions
+        run: |
+          python3 -c '
+          import glob, json, re, sys
+          errors = []
+          xcode = json.load(open("versions.json"))["xcode"]
+          for path in glob.glob(".github/workflows/*.yml"):
+              text = open(path).read()
+              for runner in re.findall(r"runs-on:\s*(\S+)", text):
+                  if re.fullmatch(r"macos-1[123]", runner):
+                      errors.append(f"{path}: removed runner image {runner}")
+              for action, ver in re.findall(r"uses:\s*actions/([\w-]+)@v?(\d+)", text):
+                  if action == "checkout" and int(ver) < 4:
+                      errors.append(f"{path}: actions/checkout@v{ver}, need v4+")
+                  if action in ("create-release", "upload-release-asset"):
+                      errors.append(f"{path}: archived action {action}")
+              for pin in re.findall(r"Xcode_([\d.]+)\.app", text):
+                  if pin != xcode:
+                      errors.append(f"{path}: Xcode pin {pin} != versions.json {xcode}")
+          if errors:
+              print("\n".join(errors)); sys.exit(1)
+          print(f"pins OK: Xcode {xcode}, no removed runners, no archived actions")
+          '
+
+  patch-layer:
+    # Целостность патч-слоя форка (офлайн, без сборки): каждый хук-файл из
+    # таблицы docs/fork/patch-layer.md существует в checkout. Резолв по
+    # basename через git ls-files: реестр дрейфует по префиксам (пишет
+    # TelegramCore/... вместо submodules/TelegramCore/...), а identity
+    # хук-файла — его имя. Пути с "..." пропущены — в реестре они сокращены.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'false'
+          fetch-depth: '1'
+
+      - name: Check patch registry files exist
+        run: |
+          python3 -c '
+          import re, subprocess, sys
+          rows = [l for l in open("docs/fork/patch-layer.md")
+                  if l.startswith("|") and "---" not in l][1:]
+          assert rows, "patch-layer.md: hook table not found"
+          missing, checked = [], 0
+          for row in rows:
+              for span in set(re.findall(r"`([^`]+)`", row)):
+                  path = re.sub(r":[0-9,\-]+$", "", span)
+                  if "/" not in path or "..." in path:
+                      continue
+                  base = path.rsplit("/", 1)[1]
+                  hits = subprocess.run(["git", "ls-files", f"*{base}"],
+                                        capture_output=True, text=True).stdout.split()
+                  checked += 1
+                  if not hits:
+                      missing.append(f"{path} (row: {row.strip()[:80]})")
+                  else:
+                      print(f"OK {base} <- {hits[0]}")
+          if missing:
+              print("missing hook files:\n" + "\n".join(missing)); sys.exit(1)
+          print(f"patch-layer OK: {checked} hook files exist, {len(rows)} rows")
+          '

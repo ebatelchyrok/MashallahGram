@@ -1,8 +1,15 @@
 name: SAM22-sim
 
-# Редкая ручная сборка Этапа 0: simulator IPA как артефакт, БЕЗ релиза.
-# Запуск только вручную (workflow_dispatch), максимум ОДИН раз для приёмки SAM-22.
-# Стоимость: macOS-биллинг x10, debug_sim ~200-450 billed-min. Не запускать для итераций.
+# Тяжёлый контур CI (SAM-69): simulator IPA как артефакт, БЕЗ релиза.
+# Триггеры: workflow_dispatch (ручной, было), workflow_call (гейт для
+# autoupdate-watcher: вызов на ветке update/<tag>), pull_request types:[labeled]
+# (лейбл heavy-ci на PR в custom/master). Nightly-cron нет сознательно:
+# macOS-биллинг x10, холодный прогон ~470 billed-min — кэш согревает
+# labeled-запуск, cron жег бы минуты каждую ночь.
+# Замер cold/warm (честно, из CI после мержа): cold = первый labeled-прогон
+# после мержа SAM-69 (~470 billed-min по диагнозу задачи), warm = второй
+# прогон на том же кэше; цифры дописать сюда по факту двух прогонов.
+# Быстрый контур на каждый PR — pr-fast.yml (минуты на ubuntu).
 
 on:
   workflow_dispatch:
@@ -11,9 +18,28 @@ on:
         description: 'Upstream tag to build (default: current checkout)'
         required: false
         default: ''
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Upstream tag to build (default: current checkout)'
+        required: false
+        type: string
+        default: ''
+  pull_request:
+    branches: [custom, master]
+    types: [labeled]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+
+concurrency:
+  group: sam22-sim-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   sim:
+    # На PR — только с лейблом heavy-ci; остальные триггеры идут безусловно.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'heavy-ci')
     runs-on: macos-15
 
     steps:
@@ -45,9 +71,11 @@ jobs:
       - name: Bazel cache
         uses: actions/cache@v4
         with:
-          path: ~/.cache/bazel
-          key: bazel-sim-${{ hashFiles('MODULE.bazel', '.bazelrc', 'versions.json') }}
-          restore-keys: bazel-sim-
+          # Тот же BAZEL_USER_ROOT, с которым идёт сборка ниже: раньше
+          # кэшировался ~/.cache/bazel и на прогрев не влиял.
+          path: /private/var/tmp/_bazel_containerhost
+          key: sim-bazel-${{ hashFiles('MODULE.bazel', '.bazelrc', 'versions.json') }}
+          restore-keys: sim-bazel-
 
       - name: Create canonical source directory
         run: |
