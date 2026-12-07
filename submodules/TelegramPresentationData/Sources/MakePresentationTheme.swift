@@ -391,7 +391,7 @@ private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: Masha
     // Post-hoc flags are carried over from the input (the caller
     // applyMashallahM3 restores them as well); this rebuild no longer depends
     // on call order to keep them.
-    var result = PresentationTheme(name: theme.name, index: theme.index, referenceTheme: theme.referenceTheme, overallDarkAppearance: theme.overallDarkAppearance, intro: theme.intro, passcode: theme.passcode, rootController: rootController, list: list, chatList: chatList, chat: chat, actionSheet: actionSheet, contextMenu: contextMenu, inAppNotification: theme.inAppNotification, chart: theme.chart, preview: theme.preview, m3Active: true)
+    let result = PresentationTheme(name: theme.name, index: theme.index, referenceTheme: theme.referenceTheme, overallDarkAppearance: theme.overallDarkAppearance, intro: theme.intro, passcode: theme.passcode, rootController: rootController, list: list, chatList: chatList, chat: chat, actionSheet: actionSheet, contextMenu: contextMenu, inAppNotification: theme.inAppNotification, chart: theme.chart, preview: theme.preview, m3Active: true)
     result.forceSync = incomingForceSync
     result.starGift = incomingStarGift
     return result
