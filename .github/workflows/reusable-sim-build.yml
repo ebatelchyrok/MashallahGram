@@ -1,0 +1,124 @@
+name: reusable-sim-build
+
+# Общее тело sim-сборки: зовут CI-auto (push/PR, только сборка)
+# и sam22-sim.yml (ручной heavy-лейн SAM-69) — шаги в одном месте, дрейфа нет.
+# Публиковать релиз sim-лейн не умеет сознательно: sim IPA — 1-дневный
+# артефакт проверки компиляции (см. docs/fork/distribution-gpl.md).
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Git ref to check out and build'
+        required: true
+        type: string
+      artifact_retention_days:
+        description: 'sim-ipa artifact retention'
+        required: false
+        default: 1
+        type: number
+    secrets:
+      TELEGRAM_API_ID:
+        required: false
+      TELEGRAM_API_HASH:
+        required: false
+
+# Только чтение: sim-лейн релизов не создаёт. Reusable может только
+# понижать грант caller'а, поэтому здесь минимум.
+permissions:
+  contents: read
+
+jobs:
+  sim:
+    # Отдельный образ с Xcode 27.x (versions.json пинит 27.1): на macos-15
+    # максимум Xcode 26.3 — сборка там невозможна в принципе.
+    runs-on: xcode-27
+    # Потолок как у device-лейна: зависший sim не должен жечь минуты
+    # до лимита репо (macOS-биллинг x10).
+    timeout-minutes: 240
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+          # Полная история нужна BUILD_NUMBER (= rev-list --count).
+          fetch-depth: '0'
+          # Ref задаёт вызывающий: автосборка — точный SHA.
+          ref: ${{ inputs.ref }}
+
+      - name: Record build start time
+        run: echo "BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Set active Xcode path
+        run: |
+          set -euo pipefail
+          XCODE_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])')
+          if [ -d "/Applications/Xcode_${XCODE_VERSION}.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          else
+            echo "Pinned Xcode $XCODE_VERSION missing, available:"; ls /Applications | grep -i xcode
+            exit 1
+          fi
+          xcodebuild -version
+
+      - name: Generate config from secrets
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          set -euo pipefail
+          test -n "$TELEGRAM_API_ID" || { echo "TELEGRAM_API_ID secret empty"; exit 1; }
+          test -n "$TELEGRAM_API_HASH" || { echo "TELEGRAM_API_HASH secret empty"; exit 1; }
+          # Sim-лейн — на upstream-identity (ставится рядом со стоковым
+          # Telegram только device-лейн на форк-бандле, см. reusable-device).
+          jq '.api_id=$ENV.TELEGRAM_API_ID | .api_hash=$ENV.TELEGRAM_API_HASH' \
+            build-system/appstore-configuration.json > /tmp/mashallah-config.json
+
+      - name: Bazel cache
+        uses: actions/cache@v4
+        with:
+          # Тот же BAZEL_USER_ROOT, с которым идёт сборка ниже: раньше
+          # кэшировался ~/.cache/bazel и на прогрев не влиял.
+          path: /private/var/tmp/_bazel_containerhost
+          key: sim-bazel-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', '.bazelrc', 'versions.json') }}
+          restore-keys: sim-bazel-
+
+      - name: Create canonical source directory
+        run: |
+          set -x
+          sudo mkdir -p /Users/Shared
+          cp -R "$GITHUB_WORKSPACE" /Users/Shared/
+          mv "/Users/Shared/$(basename "$GITHUB_WORKSPACE")" /Users/Shared/telegram-ios
+
+      - name: Build simulator IPA
+        run: |
+          set -euo pipefail
+          SOURCE_DIR=/Users/Shared/telegram-ios
+          BAZEL_USER_ROOT="/private/var/tmp/_bazel_containerhost"
+          cd "$SOURCE_DIR"
+          BUILD_NUMBER_OFFSET="$(cat build_number_offset)"
+          COMMIT_COUNT=$(git rev-list --count HEAD)
+          BUILD_NUMBER="$((COMMIT_COUNT + BUILD_NUMBER_OFFSET))"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          python3 -u build-system/Make/Make.py \
+            --bazelUserRoot="$BAZEL_USER_ROOT" \
+            build \
+            --configurationPath=/tmp/mashallah-config.json \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --configuration=debug_sim_arm64 \
+            --buildNumber="$BUILD_NUMBER"
+
+      - name: Upload simulator IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-ipa
+          path: /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+      - name: Cost note
+        if: always()
+        run: |
+          END=$(date +%s)
+          WALL_MIN=$(( (END - BUILD_START + 59) / 60 ))
+          BILLED_MIN=$(( WALL_MIN * 10 ))
+          echo "wall-clock: ~${WALL_MIN} min -> billed (macOS x10): ~${BILLED_MIN} min" >> "$GITHUB_STEP_SUMMARY"

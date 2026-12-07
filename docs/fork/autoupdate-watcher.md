@@ -9,8 +9,8 @@
   `git ls-remote --tags upstream` против `versions.json` (app) и
   `docs/fork/last-upstream.txt` (создать при первом апдейте). Совпало — выход.
 - Сборка — только существующий `sam22-sim.yml` (`debug_sim_arm64`,
-  артефакт, 200–450 billed-min), по одному разу на тег. Release `build.yml`
-  остаётся ручным навсегда.
+  артефакт, 200–450 billed-min), по одному разу на тег. Релиз —
+  `SAM22-release` (ручной, публикует IPA); `build.yml` — deprecated-гард.
 - `repository_dispatch` отвергнут: апстрим вебхуков не шлёт.
 
 ## Поток (когда владелец разрешит)
