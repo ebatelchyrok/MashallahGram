@@ -6,13 +6,16 @@ name: SAM22-sim
 # (types: opened/synchronize/reopened/labeled) на ветки master/dev.
 # На PR запуск идёт только с лейблом heavy-ci (см. if в job sim);
 # без лейбла job скипается и macOS-раннер не занимается.
+# Этот файл — только триггеры и гейт: тело сборки одно на всех,
+# reusable-sim-build.yml (его же зовёт ci-auto), этот файл шагов не дублирует.
 # paths-ignore НЕТ сознательно: для labeled-событий файлового диффа нет,
 # фильтр ненадёжен; экономия на docs-PR — ручная (лейбл просто не ставят).
+# Двойного sim с ci-auto нет: ci-auto скипает sim на PR с лейблом heavy-ci.
 # Nightly-cron нет сознательно: macOS-биллинг x10, кэш согревает повторный
 # labeled-запуск, cron жег бы минуты каждую ночь.
 # Замер cold/warm (честно, из CI после мержа): cold = первый labeled-прогон
 # после мержа SAM-69, warm = второй прогон на том же кэше. Шаг
-# "Report billed minutes" печатает wall-clock и оценку billed-min
+# "Cost note" reusable-лейна печатает wall-clock и оценку billed-min
 # (macOS x10, округление вверх); цифры ниже — TBD до двух пост-мерж прогонов.
 # Ориентир до кэширования (диагноз SAM-69): ~470 billed-min за холодный прогон.
 # cold: TBD billed-min (wall TBD мин); warm: TBD billed-min (wall TBD мин).
@@ -44,87 +47,16 @@ jobs:
   sim:
     # На PR — только с лейблом heavy-ci; остальные триггеры идут безусловно.
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'heavy-ci')
-    # Образ с Xcode 27.x под пин versions.json (xcode 27.1): на macos-15
-    # максимум Xcode 26.3, лейн падал на Set active Xcode path до компиляции.
-    runs-on: xcode-27
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: 'recursive'
-          fetch-depth: '0'
-
-      - name: Record build start time
-        run: echo "BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
-
-      - name: Set active Xcode path
-        run: |
-          XCODE_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])')
-          if [ -d "/Applications/Xcode_${XCODE_VERSION}.app" ]; then
-            sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
-          else
-            echo "Pinned Xcode $XCODE_VERSION missing, available:"; ls /Applications | grep -i xcode
-            exit 1
-          fi
-
-      - name: Generate config from secrets
-        env:
-          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
-          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
-        run: |
-          test -n "$TELEGRAM_API_ID" || { echo "TELEGRAM_API_ID secret empty"; exit 1; }
-          test -n "$TELEGRAM_API_HASH" || { echo "TELEGRAM_API_HASH secret empty"; exit 1; }
-          jq '.api_id=$ENV.TELEGRAM_API_ID | .api_hash=$ENV.TELEGRAM_API_HASH' \
-            build-system/appstore-configuration.json > /tmp/mashallah-config.json
-
-      - name: Bazel cache
-        uses: actions/cache@v4
-        with:
-          # Тот же BAZEL_USER_ROOT, с которым идёт сборка ниже: раньше
-          # кэшировался ~/.cache/bazel и на прогрев не влиял.
-          path: /private/var/tmp/_bazel_containerhost
-          key: sim-bazel-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', '.bazelrc', 'versions.json') }}
-          restore-keys: sim-bazel-
-
-      - name: Create canonical source directory
-        run: |
-          set -x
-          sudo mkdir -p /Users/Shared
-          cp -R $GITHUB_WORKSPACE /Users/Shared/
-          mv /Users/Shared/$(basename $GITHUB_WORKSPACE) /Users/Shared/telegram-ios
-
-      - name: Build simulator IPA
-        run: |
-          set -x
-          SOURCE_DIR=/Users/Shared/telegram-ios
-          BAZEL_USER_ROOT="/private/var/tmp/_bazel_containerhost"
-          cd $SOURCE_DIR
-          BUILD_NUMBER_OFFSET="$(cat build_number_offset)"
-          COMMIT_COUNT=$(git rev-list --count HEAD)
-          BUILD_NUMBER="$(($COMMIT_COUNT+$BUILD_NUMBER_OFFSET))"
-          python3 -u build-system/Make/Make.py \
-            --bazelUserRoot="$BAZEL_USER_ROOT" \
-            build \
-            --configurationPath=/tmp/mashallah-config.json \
-            --codesigningInformationPath=build-system/fake-codesigning \
-            --configuration=debug_sim_arm64 \
-            --buildNumber="$BUILD_NUMBER"
-
-      - name: Upload simulator IPA
-        uses: actions/upload-artifact@v4
-        with:
-          name: sim-ipa
-          path: /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
-          retention-days: 1
-
-      - name: Report billed minutes
-        # Честный замер cold/warm для отчёта SAM-69: wall-clock шага сборки
-        # (без checkout) и оценка billed-min (macOS-биллинг x10, округление
-        # вверх). Цифры из лога этого шага перенести в header-комментарий выше:
-        # cold = первый labeled-прогон после мержа, warm = второй на том же кэше.
-        if: always()
-        run: |
-          END=$(date +%s)
-          WALL_MIN=$(( (END - BUILD_START + 59) / 60 ))
-          BILLED_MIN=$(( WALL_MIN * 10 ))
-          echo "wall-clock: ~${WALL_MIN} min -> billed (macOS x10): ~${BILLED_MIN} min"
+    # Тело сборки — reusable-sim-build (тот же, что зовёт ci-auto):
+    # шаги 1-в-1 как раньше здесь (debug_sim_arm64, upstream-identity,
+    # кэш sim-bazel-*, артефакт sim-ipa на 1 день). Ref — точный SHA:
+    # на dispatch/call это тип ветки, на PR — мерж-коммит, как раньше
+    # давал checkout по умолчанию (поле tag выше так же игнорировалось).
+    uses: ./.github/workflows/reusable-sim-build.yml
+    with:
+      ref: ${{ github.sha }}
+    secrets: inherit
+    # Reusable просит contents:read: caller даёт скоуп явно на вызывающей
+    # джобе, иначе startup_failure (тот же грабл, что был у device-лейна).
+    permissions:
+      contents: read

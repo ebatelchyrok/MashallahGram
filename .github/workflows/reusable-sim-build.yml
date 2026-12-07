@@ -1,9 +1,9 @@
 name: reusable-sim-build
 
-# Общее тело sim-сборки: вызывает CI-auto (push/PR, только сборка).
+# Общее тело sim-сборки: зовут CI-auto (push/PR, только сборка)
+# и sam22-sim.yml (ручной heavy-лейн SAM-69) — шаги в одном месте, дрейфа нет.
 # Публиковать релиз sim-лейн не умеет сознательно: sim IPA — 1-дневный
 # артефакт проверки компиляции (см. docs/fork/distribution-gpl.md).
-# Шаги сборки — те же, что в sam22-sim.yml (ручной heavy-лейн SAM-69).
 
 on:
   workflow_call:
@@ -33,6 +33,9 @@ jobs:
     # Отдельный образ с Xcode 27.x (versions.json пинит 27.1): на macos-15
     # максимум Xcode 26.3 — сборка там невозможна в принципе.
     runs-on: xcode-27
+    # Потолок как у device-лейна: зависший sim не должен жечь минуты
+    # до лимита репо (macOS-биллинг x10).
+    timeout-minutes: 240
 
     steps:
       - uses: actions/checkout@v4

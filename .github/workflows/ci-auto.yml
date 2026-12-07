@@ -48,7 +48,10 @@ jobs:
   sim:
     needs: [gates]
     # Биллинг-гейт: macOS x10 — только своё публичное репо с секретами.
-    if: github.repository_visibility == 'public' && secrets.TELEGRAM_API_ID != '' && secrets.TELEGRAM_API_HASH != ''
+    # Плюс анти-дубль: на PR с лейблом heavy-ci sim уже гоняет sam22-sim
+    # (тот же reusable), второй прогон жёг бы минуты впустую. Device тут
+    # не скипаем: sam22-sim device не собирает, покрытие нужно.
+    if: github.repository_visibility == 'public' && secrets.TELEGRAM_API_ID != '' && secrets.TELEGRAM_API_HASH != '' && (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'heavy-ci'))
     uses: ./.github/workflows/reusable-sim-build.yml
     with:
       ref: ${{ github.sha }}
