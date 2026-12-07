@@ -44,7 +44,9 @@ jobs:
   sim:
     # На PR — только с лейблом heavy-ci; остальные триггеры идут безусловно.
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'heavy-ci')
-    runs-on: macos-15
+    # Образ с Xcode 27.x под пин versions.json (xcode 27.1): на macos-15
+    # максимум Xcode 26.3, лейн падал на Set active Xcode path до компиляции.
+    runs-on: xcode-27
 
     steps:
       - uses: actions/checkout@v4

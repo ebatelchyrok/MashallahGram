@@ -2,7 +2,8 @@ name: PR fast
 
 # Быстрый контур CI (SAM-69): чеки на каждый PR в master/dev, минуты на ubuntu.
 # Состав контуров: быстрый — только этот workflow, обязателен на каждый PR.
-# Тяжёлый — sam22-sim.yml (dispatch + workflow_call + лейбл heavy-ci на PR).
+# Тяжёлый — ci-auto (push/PR в master/dev: gates + sim + device compile);
+# sam22-sim.yml — ручной heavy-лейн (dispatch + workflow_call + лейбл heavy-ci).
 # Nightly-cron нет сознательно: sim-билд идёт с x10 macOS-биллингом, кэш
 # согревает labeled-запуск; см. комментарий в sam22-sim.yml.
 

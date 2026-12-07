@@ -1,0 +1,69 @@
+name: CI-auto
+
+# Единый авто-CI как на master: gates (ubuntu) + sim + device compile
+# на образе xcode-27 через reusable-лейны. На dev те же чеки, что на master,
+# чтобы агенты проверяли код до мержа.
+# Стоимость: macOS-биллинг x10, поэтому sim/device — только своё публичное
+# репо при наличии секретов; приват/форк без секретов — скип, gates идут.
+
+on:
+  push:
+    branches: [master, dev]
+  pull_request:
+    branches: [master, dev]
+
+# Один прогон на ref: новый пуш отменяет недособранный старый.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-auto-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    # Дешёвый контур (ubuntu): конфиги и синтаксис workflow, без сборки.
+    # На PR то же самое уже гоняет pr-fast; здесь — для push в master/dev.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'false'
+          fetch-depth: '1'
+
+      - name: Validate JSON configs
+        run: |
+          python3 - <<'EOF'
+          import json
+          versions = json.load(open("versions.json"))
+          for key in ("app", "xcode", "bazel", "macos"):
+              assert versions.get(key), f"versions.json: missing {key}"
+          print("versions.json:", versions)
+          EOF
+
+      - name: Validate workflow YAML syntax
+        run: |
+          ruby -ryaml -e 'Dir.glob(".github/workflows/*.yml").each { |f| YAML.load_file(f); puts "OK #{f}" }'
+
+  sim:
+    needs: [gates]
+    # Биллинг-гейт: macOS x10 — только своё публичное репо с секретами.
+    if: github.repository_visibility == 'public' && secrets.TELEGRAM_API_ID != '' && secrets.TELEGRAM_API_HASH != ''
+    uses: ./.github/workflows/reusable-sim-build.yml
+    with:
+      ref: ${{ github.sha }}
+    secrets: inherit
+
+  device:
+    needs: [gates]
+    # Биллинг-гейт: тот же, что у sim.
+    if: github.repository_visibility == 'public' && secrets.TELEGRAM_API_ID != '' && secrets.TELEGRAM_API_HASH != ''
+    # Reusable-лейн просит contents:write (публикация релиза в ручном
+    # режиме): caller обязан дать скоуп явно на вызывающей джобе,
+    # иначе startup_failure.
+    permissions:
+      contents: write
+    uses: ./.github/workflows/reusable-device-build.yml
+    with:
+      ref: ${{ github.sha }}
+    secrets: inherit
