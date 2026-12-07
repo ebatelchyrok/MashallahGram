@@ -108,7 +108,7 @@ open class HighlightableButton: HighlightTrackingButton {
                 }
                 if self.pressOverlayView === overlay {
                     overlay?.removeFromSuperview()
-                    self?.pressOverlayView = nil
+                    self.pressOverlayView = nil
                 }
             })
         }
