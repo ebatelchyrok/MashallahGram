@@ -4,6 +4,9 @@
 через raw GitHub (master на 2026-12-07) и каталогом opentele2. Живых sendCode агент
 не слал (запрет задачи). Пара не тронута: api_id/hash идут из секретов CI
 (`BuildConfig.m:134-135` ← `-DAPP_CONFIG_API_ID/HASH` ← `BuildConfig/BUILD:24-25`).
+Дерево аудита — dev-ветка (PR #17); единственное известное отличие master —
+bundle_id релизного конфига (см. п.5.2, факт владельца по HEAD 0ba5465), код
+fingerprint общий.
 
 ## 1. Фактический fingerprint форка (что уходит в initConnection)
 
@@ -23,7 +26,7 @@ Rust-движок строит то же самое поле-в-поле: `RustN
 | `lang_code` | Язык устройства (`languageCode ?? "en"`) | `Network.swift:581` |
 | `layer` | **236** | `Serialization.swift:273-274` → `Network.swift:579` |
 | `proxy` | Нет (только если задан `proxySettings.effectiveActiveServer`) | `Network.swift:583-585`, `MTRequestMessageService.m:460-462,478-482` |
-| `params` (systemCode) | JSON из `bundleData`: **`bundleId` (у форка `ph.telegra.Telegraph** из `appstore-configuration.json:2`), `device_token*` (когда есть APNs-токен), `tz_offset` | `BuildConfig.m:146-166` → `Network.swift:592-605` → `MTRequestMessageService.m:463-465,484-486` |
+| `params` (systemCode) | JSON из `bundleData`: **`bundleId` = runtime-идентификатор установленного приложения** (в релизе master — форковый `com.ebatelchyrok.mashallahgram`, см. п.5.2; в dev-дереве конфиг даёт `ph.telegra.Telegraph`), `device_token*` (когда есть APNs-токен), `tz_offset` | `AppDelegate.swift:562,569` → `BuildConfig.m:139-141,146-166` → `Network.swift:592-605` → `MTRequestMessageService.m:463-465,484-486` |
 
 ## 2. codeSettings в auth.sendCode (что реально шлётся)
 
@@ -60,8 +63,8 @@ Rust-движок строит то же самое поле-в-поле: `RustN
 | `currentLayer() = 236` | `Serialization.swift:273-274` | `State/Serialization.swift:273-274` — `return 236` |
 | Prefetch стран + passkey до sendCode | `PhoneEntryController.swift:193-198,203,223` | `AuthorizationUI/...PhoneEntryController.swift:194,203,223` — идентично, т.е. `initPasskeyLogin` до `sendCode` шлёт и официальный клиент |
 
-Каталог opentele2 (профиль официального iOS): api_id 10840, hash
-`33c45224029d59cb3ad0c16134215aeb` (= пара владельца), `device_model` вида
+Каталог opentele2 (профиль официального iOS): api_id 10840 + production-хэш пары
+владельца (значение — в секретах CI, здесь не приводится), `device_model` вида
 `iPhone 13 Pro Max` (тот же человекочитаемый формат, что `platformString`),
 `lang_pack "ios"`, `system_version` = версия iOS, `app_version` = маркетинговая
 версия официального релиза.
@@ -76,10 +79,16 @@ Rust-движок строит то же самое поле-в-поле: `RustN
    релиза того же периода. Выравнивание нумерации — решение владельца на релизе,
    не правка кода (подмена версии под официальную ломала бы честность поля и
    рискует `UPDATE_APP_TO_LOGIN`).
-2. **`params.bundleId = ph.telegra.Telegraph`** (доказательство:
-   `BuildConfig.m:137-141` + `appstore-configuration.json:2`) против официального
-   bundle id. Подменить нельзя: тот же `bundleData` используется для
-   `registerDevice`/пушей; чужой bundle id сломает пуши и будет подлогом.
+2. **`params.bundleId` релизной сборки = `com.ebatelchyrok.mashallahgram`**
+   (форковый бандл; факт владельца по master HEAD 0ba5465 — той сборке, на которой
+   пойман FLOOD_WAIT) против официального bundle id. Механизм: `bundleId` в
+   `bundleData` — это runtime-идентификатор установленного приложения
+   (`AppDelegate.swift:562,569` → `BuildConfig.m:139-141`), а не константа из
+   конфига; значение dev-ветки `ph.telegra.Telegraph`
+   (`appstore-configuration.json:2` этого дерева) к релизу отношения не имеет —
+   в сборке SAM22 уходит именно форковый id. Подменить нельзя: тот же `bundleData`
+   используется для `registerDevice`/пушей; чужой bundle id сломает пуши и будет
+   подлогом.
 3. Сам факт: **официальный ключ 10840 используется из неофициального бандла**.
    Сервер это видит (ключ + `app_version` + `bundleId` из пп. 1–2). Ошибка при этом
    НЕ `API_ID_PUBLISHED_FLOOD`/`API_ID_INVALID` — ключ валиден и не отозван, режется
