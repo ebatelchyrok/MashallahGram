@@ -296,7 +296,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                                 }
                             }
                         }, error: { error in
-                            if let strongSelf = self, let controller = controller {
+                            if let strongSelf = self {
                                 controller.inProgress = false
                                 // SAM-53: сырая ошибка в лог устройства — явные code/description, диагноз для device-прогона.
                                 // SAM-72: та же строка — в UI и в буфер обмена, владелец не может прислать NSLog.
@@ -773,7 +773,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                     |> deliverOnMainQueue).startStrict(next: { result in
                         controller.inProgress = false
                     }, error: { error in
-                        if let strongSelf = self, let controller = controller {
+                        if let strongSelf = self {
                             controller.inProgress = false
                             // SAM-53: сырая ошибка в лог устройства — явные code/description, диагноз для device-прогона.
                             // SAM-72: та же строка — в UI и в буфер обмена, владелец не может прислать NSLog.
