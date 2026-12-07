@@ -247,7 +247,7 @@ private func applyMashallahM3(to theme: PresentationTheme, override m3: Mashalla
     } else {
         recolored = customizeDefaultDayTheme(theme: theme, editing: true, title: nil, accentColor: accent, outgoingAccentColor: nil, backgroundColors: [], bubbleColors: inputs.bubbleArgb, animateBubbleColors: false, wallpaper: nil, serviceBackgroundColor: nil)
     }
-    var result = applyMashallahM3Surfaces(to: recolored, scheme: scheme, dark: dark)
+    let result = applyMashallahM3Surfaces(to: recolored, scheme: scheme, dark: dark)
     result.forceSync = incomingForceSync
     result.starGift = incomingStarGift
     return result
@@ -277,9 +277,9 @@ private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: Masha
     let pressedAlpha = CGFloat(MashallahM3.M3StateLayer.pressed)
     let pressedOverlay = UIColor(argb: scheme.onSurface).withAlphaComponent(pressedAlpha)
     var list = theme.list.withUpdated(
+        itemHighlightedBackgroundColor: pressedOverlay,
         itemBlocksSeparatorColor: separator,
-        itemPlainSeparatorColor: separator,
-        itemHighlightedBackgroundColor: pressedOverlay
+        itemPlainSeparatorColor: separator
     )
     var chatList = theme.chatList.withUpdated(
         itemSeparatorColor: separator,
@@ -310,8 +310,8 @@ private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: Masha
             selectionIndicatorColor: UIColor(argb: scheme.secondaryContainer)
         ),
         navigationBar: theme.rootController.navigationBar.withUpdated(
-            separatorColor: separator,
-            blurredBackgroundColor: UIColor(argb: scheme.surface).withAlphaComponent(0.9)
+            blurredBackgroundColor: UIColor(argb: scheme.surface).withAlphaComponent(0.9),
+            separatorColor: separator
         ),
         navigationSearchBar: theme.rootController.navigationSearchBar.withUpdated(
             inputFillColor: UIColor(argb: scheme.surfaceContainerHigh),
@@ -363,8 +363,8 @@ private func applyMashallahM3Surfaces(to theme: PresentationTheme, scheme: Masha
     )
     let contextMenu = theme.contextMenu.withUpdated(
         backgroundColor: container.withAlphaComponent(0.78),
-        containerCornerRadius: CGFloat(MashallahM3.M3Shape.extraSmall),
-        itemHighlightedBackgroundColor: pressedOverlay
+        itemHighlightedBackgroundColor: pressedOverlay,
+        containerCornerRadius: CGFloat(MashallahM3.M3Shape.extraSmall)
     )
     // Grouped/modal/chat surfaces follow the surfaceContainer ladder on both
     // themes (each scheme carries its own light/dark tones), so the seed
