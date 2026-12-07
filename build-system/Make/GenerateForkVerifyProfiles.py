@@ -120,9 +120,14 @@ def setup_keychain(name, password, p12_path):
         if proc.returncode != 0:
             return False
     existing = run(['security', 'list-keychains', '-d', 'user'])
-    run(['security', 'list-keychains', '-d', 'user', '-s', name,
-         existing.stdout.decode('utf-8').replace('"', '')])
-    return True
+    # Each keychain path must be a separate argv entry; passing the whole
+    # list as one string corrupts the user search list, and deleting the
+    # throwaway keychain afterwards leaves codesign unable to find the
+    # imported identity (SAM22-release #23: WidgetExtension signing).
+    paths = [line.strip().strip('"') for line in
+             existing.stdout.decode('utf-8').splitlines() if line.strip()]
+    run(['security', 'list-keychains', '-d', 'user', '-s', name] + paths)
+    return paths
 
 
 def main():
@@ -155,7 +160,8 @@ def main():
 
     keychain = 'fork-verify-{}.keychain'.format(os.getpid())
     keychain_password = uuid.uuid4().hex
-    if not setup_keychain(keychain, keychain_password, p12_path):
+    saved_keychains = setup_keychain(keychain, keychain_password, p12_path)
+    if saved_keychains is False:
         return fail('keychain setup failed')
     try:
         now = datetime.datetime.now(datetime.timezone.utc)
@@ -216,6 +222,11 @@ def main():
             args.team_id + '.' + args.bundle_id, expiry.date().isoformat()))
         return 0
     finally:
+        # Restore the original search list before deleting the throwaway
+        # keychain so later signing steps still see the login keychain.
+        if saved_keychains:
+            run(['security', 'list-keychains', '-d', 'user', '-s']
+                + saved_keychains)
         run(['security', 'delete-keychain', keychain])
 
 
