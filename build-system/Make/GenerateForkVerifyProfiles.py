@@ -184,8 +184,11 @@ def main():
             new_app_id = args.team_id + '.' + args.bundle_id + suffix
             profile = deep_retarget(profile, old_team, old_bundle, args.team_id, args.bundle_id)
             profile['Entitlements']['application-identifier'] = new_app_id
-            if 'aps-environment' not in profile['Entitlements']:
-                return fail('{} has no aps-environment entitlement'.format(source_path))
+            # Extensions (BroadcastUpload, Share, Widget, ...) legitimately
+            # have no aps-environment in the source profiles; only the main
+            # app needs it. Add production instead of failing the lane
+            # (SAM22-release #21 died here on BroadcastUpload).
+            profile['Entitlements'].setdefault('aps-environment', 'production')
             profile.pop('DER-Encoded-Profile', None)
             profile['UUID'] = str(uuid.uuid4()).upper()
             profile['CreationDate'] = now
