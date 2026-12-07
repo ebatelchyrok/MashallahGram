@@ -169,7 +169,7 @@ final class MashallahM3Tests: XCTestCase {
         XCTAssertGreaterThan(midY(M3Easing.standard), midY(M3Easing.emphasizedAccelerate))
         // Duration grid: 4 tiers x 4 steps, 50 ms rhythm inside tiers with the
         // single 100 ms break into extraLong (the published M3 duration scale).
-        let grid = [M3MotionDuration.short1, .short2, .short3, .short4, .medium1, .medium2, .medium3, .medium4, .long1, .long2, .long3, .long4, .extraLong1, .extraLong2, .extraLong3, .extraLong4]
+        let grid = [M3MotionDuration.short1, M3MotionDuration.short2, M3MotionDuration.short3, M3MotionDuration.short4, M3MotionDuration.medium1, M3MotionDuration.medium2, M3MotionDuration.medium3, M3MotionDuration.medium4, M3MotionDuration.long1, M3MotionDuration.long2, M3MotionDuration.long3, M3MotionDuration.long4, M3MotionDuration.extraLong1, M3MotionDuration.extraLong2, M3MotionDuration.extraLong3, M3MotionDuration.extraLong4]
         XCTAssertEqual(grid.count, 16)
         XCTAssertEqual(Set(grid).count, 16)
         for i in 0 ..< grid.count - 1 {
