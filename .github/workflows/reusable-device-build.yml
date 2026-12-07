@@ -135,7 +135,11 @@ jobs:
           echo "--- disk before cleanup ---"
           df -h / /private/var/tmp 2>/dev/null || df -h
           if [ "$GITHUB_WORKSPACE" != "/Users/Shared/telegram-ios" ]; then
-            rm -rf "$GITHUB_WORKSPACE"
+            # Сам каталог удалять нельзя: последующие шаги стартуют с
+            # working directory = $GITHUB_WORKSPACE и падают с
+            # "No such file or directory" (run 47841125572). Чистим
+            # содержимое, каталог оставляем пустым.
+            find "$GITHUB_WORKSPACE" -mindepth 1 -delete
           fi
           rm -rf ~/Library/Developer/Xcode/DerivedData 2>/dev/null || true
           echo "--- disk after cleanup ---"
@@ -156,12 +160,26 @@ jobs:
             --target=//submodules/MashallahM3:MashallahM3Tests \
             --target=//submodules/MashallahGates:MashallahGatesTests
 
+      - name: Ensure fork verification profiles
+        # На dev до вливания master (PR #14) вендоренного
+        # build-system/verify-profiles-fork/ нет. Материализуем его здесь из
+        # версионированных входов (fake-codesigning + SelfSigned.p12) —
+        # тот же смысл, что вендоренные: самоподписанный серт из шага выше,
+        # свежие даты. После мержа каталог уже есть — скрипт видит
+        # Telegram.mobileprovision и ничего не делает, lane идёт как на master.
+        run: |
+          set -euo pipefail
+          cd /Users/Shared/telegram-ios
+          TEAM_ID=$(python3 -c 'import json;print(json.load(open("/tmp/mashallah-config.json"))["team_id"])')
+          BUNDLE_ID=$(python3 -c 'import json;print(json.load(open("/tmp/mashallah-config.json"))["bundle_id"])')
+          python3 -u build-system/Make/GenerateForkVerifyProfiles.py \
+            --team-id="$TEAM_ID" \
+            --bundle-id="$BUNDLE_ID"
+
       - name: Check verification profiles
-        # build-system/verify-profiles: предсгенерированы локально
-        # (tools/make-verify-profiles.py) из свежих fake-профилей: внутри
-        # самоподписанный серт (совпадает с установленным шагом выше, codesign
-        # находит identity), даты до 2029. Генерация на раннере не нужна и не
-        # используется: ей требуется macOS openssl с legacy-PBE.
+        # Проверка одна для вендоренных и сгенерированных профилей и не
+        # ослаблена: наличие, CMS-целостность, application-identifier форка,
+        # срок действия. Падает так же громко, как раньше.
         run: |
           set -euo pipefail
           cd /Users/Shared/telegram-ios
