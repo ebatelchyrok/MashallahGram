@@ -10,8 +10,36 @@ private enum FetchError {
 }
 
 @available(iOS 10.0, *)
+private func cloudKitEntitlementAvailable() -> Bool {
+    // A resigned/sideloaded build loses the iCloud entitlement, and any CloudKit
+    // access then dies in an uncatchable SIGTRAP. ubiquityIdentityToken can't
+    // guard this: it reflects the user's iCloud login, not the app's entitlement,
+    // so it stays non-nil on exactly the crashing devices. Verify the entitlement
+    // from the provisioning profile without touching CloudKit: the default
+    // container is iCloud.{bundle_id} (Telegram/BUILD icloud_fragment).
+    guard let bundleID = Bundle.main.bundleIdentifier, !bundleID.isEmpty else {
+        return false
+    }
+    guard let profilePath = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision") else {
+        // App Store / TestFlight builds carry the entitlement in the store
+        // signature instead of an embedded profile — CloudKit is safe to touch.
+        return true
+    }
+    guard let data = try? Data(contentsOf: URL(fileURLWithPath: profilePath)) else {
+        return false
+    }
+    let text = String(decoding: data, as: UTF8.self)
+    return text.contains("com.apple.developer.icloud-services") && text.contains("iCloud.\(bundleID)")
+}
+
+@available(iOS 10.0, *)
 private func fetchRawData(prefix: String) -> Signal<Data, FetchError> {
     return Signal { subscriber in
+        guard cloudKitEntitlementAvailable() else {
+            subscriber.putError(.generic)
+            return ActionDisposable {
+            }
+        }
         let container = CKContainer.default()
         let publicDatabase = container.database(with: .public)
         let recordId = CKRecord.ID(recordName: "emergency-datacenter-\(prefix)")
