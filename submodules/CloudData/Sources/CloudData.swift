@@ -10,8 +10,21 @@ private enum FetchError {
 }
 
 @available(iOS 10.0, *)
+private func cloudKitUsable() -> Bool {
+    // A resigned/sideloaded build loses the iCloud entitlement, and any CloudKit
+    // access then dies in an uncatchable SIGTRAP. Check without touching CloudKit:
+    // without a usable ubiquity identity there is no container to talk to anyway.
+    return FileManager.default.ubiquityIdentityToken != nil
+}
+
+@available(iOS 10.0, *)
 private func fetchRawData(prefix: String) -> Signal<Data, FetchError> {
     return Signal { subscriber in
+        guard cloudKitUsable() else {
+            subscriber.putError(.generic)
+            return ActionDisposable {
+            }
+        }
         let container = CKContainer.default()
         let publicDatabase = container.database(with: .public)
         let recordId = CKRecord.ID(recordName: "emergency-datacenter-\(prefix)")
