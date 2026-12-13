@@ -21,6 +21,11 @@ on:
         required: false
         default: ''
         type: string
+      rolling_tag:
+        description: 'If set, publish as a single moving pre-release with this tag (replaced on every run)'
+        required: false
+        default: ''
+        type: string
       artifact_retention_days:
         description: 'device-ipa artifact retention'
         required: false
@@ -215,18 +220,29 @@ jobs:
           set -euo pipefail
           cd /Users/Shared/telegram-ios
           TAG="${{ inputs.tag }}"
+          ROLLING="${{ inputs.rolling_tag }}"
+          if [ -n "$ROLLING" ]; then TAG="$ROLLING"; fi
           if [ -z "$TAG" ]; then
             TAG="device-$(date +%Y%m%d)-$(git rev-parse --short HEAD)"
           fi
           echo "TAG=$TAG"
           test -f build/artifacts-device/Telegram.ipa || { echo "IPA missing, not publishing"; exit 1; }
+          SUBJECT="$(git log -1 --format=%s)"
           NOTES="$(printf '%s\n' \
             'MashallahGram device build for sideloading (TrollStore / LiveContainer / AltStore).' \
             'Signed with the fork self-signed identity — no Apple Developer chain, will NOT install via App Store / TestFlight.' \
             'Bundle com.ebatelchyrok.mashallahgram (fork identity: installs next to stock Telegram; the sim lane keeps the upstream identity).' \
             'Debug build. Push: Bark worker (SAM-10/20/21), not APNs.' \
-            "Commit $GITHUB_SHA, build $BUILD_NUMBER.")"
-          if gh release view "$TAG" >/dev/null 2>&1; then
+            "Commit $GITHUB_SHA, build $BUILD_NUMBER." \
+            "Last change: $SUBJECT")"
+          if [ -n "$ROLLING" ]; then
+            # Moving pre-release: drop the old one (and its tag) so the tag
+            # follows the new commit; the download URL stays stable.
+            gh release delete "$TAG" --cleanup-tag -y >/dev/null 2>&1 || true
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "MashallahGram latest ($(git rev-parse --short HEAD))" --notes "$NOTES" \
+              build/artifacts-device/Telegram.ipa
+          elif gh release view "$TAG" >/dev/null 2>&1; then
             echo "release $TAG already exists (previous attempt), re-uploading assets"
             gh release upload "$TAG" build/artifacts-device/Telegram.ipa --clobber
           else

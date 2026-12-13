@@ -8,10 +8,10 @@ name: CI-auto
 
 on:
   push:
-    branches: [master]
+    branches: [master, dev]
     paths-ignore: ['**.md', 'docs/**']
   pull_request:
-    branches: [master]
+    branches: [master, dev]
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 
@@ -74,7 +74,7 @@ jobs:
           # скрипты shellcheck-чистоту не проходят и проходить не должны.
           # Глоб БЕЗ кавычек: shell сам раскрывает в список файлов. В кавычках
           # actionlint получает литерал `*.yml` и падает (прогон 47547527111).
-          /tmp/actionlint/actionlint -no-color .github/workflows/sam22-sim.yml .github/workflows/sam22-release.yml .github/workflows/ci-auto.yml .github/workflows/reusable-sim-build.yml .github/workflows/reusable-device-build.yml
+          /tmp/actionlint/actionlint -no-color .github/workflows/sam22-sim.yml .github/workflows/sam22-release.yml .github/workflows/ci-auto.yml .github/workflows/auto-device.yml .github/workflows/reusable-sim-build.yml .github/workflows/reusable-device-build.yml
 
       - name: Syntax-check Python tooling
         run: |
@@ -124,18 +124,4 @@ jobs:
       contents: read
     with:
       ref: ${{ github.sha }}
-    secrets: inherit
-
-  device:
-    needs: [gates]
-    if: needs.gates.outputs.public == 'true' && needs.gates.outputs.has_secrets == 'true'
-    uses: ./.github/workflows/reusable-device-build.yml
-    # write обязателен, иначе startup_failure (см. шапку); реально не
-    # используется: publish=false, секретов у форк-PR нет (гейт выше).
-    permissions:
-      contents: write
-    with:
-      ref: ${{ github.sha }}
-      publish: false
-      artifact_retention_days: 1
     secrets: inherit

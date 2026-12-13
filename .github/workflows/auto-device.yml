@@ -1,0 +1,50 @@
+name: auto-device
+
+# Автосборка для тестирования на устройстве: каждый push в dev/master
+# (в том числе мерж PR с правками агентов) собирает device-IPA и кладёт её
+# в ОДИН скользящий pre-release `latest-<ветка>` — ссылка на IPA стабильна.
+# Подпись самоподписанная: ставится сайдлоадом (TrollStore / LiveContainer /
+# AltStore), через App Store / TestFlight не встанет.
+# API id/hash берутся из секретов репозитория (см. docs/fork/ci-cd.md).
+# Новый push отменяет недособранный прогон той же ветки (кэш Bazel тёплый,
+# следующий прогон дособирает). macOS биллится x10.
+
+on:
+  push:
+    branches: [dev, master]
+    paths-ignore: ['**.md', 'docs/**', 'workers/**']
+  workflow_dispatch:
+
+concurrency:
+  group: auto-device-${{ github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    # Дёшево (ubuntu): без секретов macOS-лейн скипается, а не краснеет.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      has_secrets: ${{ steps.probe.outputs.has_secrets }}
+    steps:
+      - name: Secrets presence probe
+        id: probe
+        run: |
+          echo "has_secrets=${{ secrets.TELEGRAM_API_ID != '' && secrets.TELEGRAM_API_HASH != '' }}" >> "$GITHUB_OUTPUT"
+
+  device:
+    needs: [gate]
+    if: needs.gate.outputs.has_secrets == 'true'
+    uses: ./.github/workflows/reusable-device-build.yml
+    # Явный грант под запрос called-файла (reusable только понижает).
+    permissions:
+      contents: write
+    with:
+      ref: ${{ github.sha }}
+      publish: true
+      rolling_tag: latest-${{ github.ref_name }}
+      artifact_retention_days: 7
+    secrets: inherit
