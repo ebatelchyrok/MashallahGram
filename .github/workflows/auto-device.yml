@@ -12,7 +12,7 @@ name: auto-device
 on:
   push:
     branches: [dev, master]
-    paths-ignore: ['**.md', 'docs/**', 'workers/**']
+    paths-ignore: ['**.md', 'docs/**', 'workers/**', '.github/**', 'tools/**']
   workflow_dispatch:
 
 concurrency:

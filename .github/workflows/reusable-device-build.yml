@@ -61,10 +61,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: 'recursive'
-          # Полная история нужна BUILD_NUMBER (= rev-list --count).
-          fetch-depth: '0'
+          # BUILD_NUMBER (= rev-list --count) нужна история, но не блобы:
+          # shallow-чекаут + дешёвая treeless-докачка коммитов ниже.
+          fetch-depth: '1'
           # Ref задаёт вызывающий: ручной лейн — ветка dispatch, авто — точный SHA.
           ref: ${{ inputs.ref }}
+
+      - name: Fetch commit history (treeless, for BUILD_NUMBER)
+        run: |
+          set -euo pipefail
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+            git fetch --quiet --filter=blob:none --unshallow origin
+          fi
+          git rev-list --count HEAD
 
       - name: Set active Xcode path
         run: |
@@ -200,6 +209,15 @@ jobs:
             rm -rf "$BAZEL_USER_ROOT" 2>/dev/null || true
           }
           df -h /private/var/tmp | tail -1
+
+      - name: Prune stale disk cache entries
+        # Кэш растёт без границ, а restore+save — 7 из ~37 минут тёплой
+        # сборки. Блобы, к которым не обращались 5 суток, не нужны.
+        if: always()
+        continue-on-error: true
+        run: |
+          find "$BAZEL_DISK_CACHE" -type f -atime +5 -delete 2>/dev/null || true
+          du -sh "$BAZEL_DISK_CACHE" | cut -f1
 
       - name: Save Bazel disk cache
         if: always()
