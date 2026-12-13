@@ -13,6 +13,7 @@ swift_library(
     ],
     deps = [
         "//submodules/MashallahM3:MashallahM3",
+        "//submodules/MashallahGates:MashallahGates",
         "//submodules/TelegramCore:TelegramCore",
         "//submodules/Postbox:Postbox",
         "//submodules/Display:Display",

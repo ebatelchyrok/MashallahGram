@@ -1,8 +1,14 @@
 name: SAM22-release
 
-# Ручной релизный лейн device-сборки: публикует GitHub Release с IPA.
-# Тело сборки — reusable-device-build (publish: true), этот файл
-# только выбирает ЧЕЙ ref собирать и с каким тегом.
+# Ручная публикация device-сборки в GitHub Releases. ТОЛЬКО sideload
+# (TrollStore / LiveContainer / AltStore): подпись самоподписанная, цепочки
+# Apple нет — через App Store / TestFlight не встанет.
+# Запуск только вручную (workflow_dispatch). Стоимость как холодная сборка
+# (~470 billed-min) при пустом кэше, дальше тёплая.
+# Sim-IPA сюда НЕ публикуется: на айфоне он не запускается в принципе
+# (платформа iOS-simulator vs iOS — см. прогон #47429893702 и ранее).
+# Тело сборки — reusable-device-build.yml (общее с CI-auto, дрейфа нет);
+# публикует релиз только этот ручной вызов (publish=true).
 
 on:
   workflow_dispatch:
@@ -12,23 +18,26 @@ on:
         required: false
         default: ''
 
-# Релизы не отменяем, а ставим в очередь: два одновременных
-# gh release create по одному тегу гонялись, второй падал
-# на существующем релизе.
+run-name: release ${{ inputs.tag || 'auto' }}
+
+# Релизы никогда не гасят друг друга: двойной триггер ждёт, а не убивает публикацию.
 concurrency:
-  group: sam22-release-${{ github.ref }}
+  group: sam22-release
   cancel-in-progress: false
 
+# contents:write нужен ровно здесь: создание релиза + загрузка IPA.
+permissions:
+  contents: write
+
 jobs:
-  release:
-    # Ручной лейн собирает ветку, выбранную при dispatch.
+  device:
     uses: ./.github/workflows/reusable-device-build.yml
-    with:
-      ref: ${{ github.ref }}
-      publish: true
-      tag: ${{ inputs.tag }}
-    secrets: inherit
-    # Reusable-лейн просит contents:write (публикация релиза):
-    # caller обязан дать скоуп явно, иначе startup_failure.
+    # Явный грант под запрос called-файла: reusable может только понижать.
     permissions:
       contents: write
+    with:
+      ref: ${{ github.ref_name }}
+      publish: true
+      tag: ${{ inputs.tag }}
+      artifact_retention_days: 7
+    secrets: inherit

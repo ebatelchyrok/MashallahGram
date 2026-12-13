@@ -10,6 +10,7 @@ swift_library(
         "-warnings-as-errors",
     ],
     deps = [
+        "//submodules/MashallahGates:MashallahGates",
         "//submodules/TelegramUI/Components/CoreList:CoreList",
         "//submodules/TelegramAudio:TelegramAudio",
         "//submodules/AudioFeatureExtraction",

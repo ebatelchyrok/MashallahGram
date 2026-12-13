@@ -1,5 +1,18 @@
 # MashallahGram: bundle, подпись, установка (SAM-17)
 
+## Решение владельца (2026-12-04): имя MashallahGram
+
+- Bundle ID: `com.ebatelchyrok.mashallahgram` — записан в
+  `build-system/appstore-configuration.json` (единственный Bazel-вход) и
+  `Config-Fork.xcconfig` (`APP_NAME=MashallahGram`) для Xcode-пути.
+- Иконка: `Telegram/Telegram-iOS/Mashallah.icon/` — копия компоновщика
+  `Telegram.icon` (структура/SVG/шейпы нетронуты), фон перекрашен в чёрный
+  (брутализм, вариант `minimal_1024.png` — лучше всего читается мелко);
+  `composer_icon_folders = ["Mashallah"]` в `Telegram/BUILD`
+  (апстрим-файлы не тронуты). Белый вариант — запасным alternate-иконкой
+  после первой сборки. Россыпные `IconDefault-*.png` не тронуты —
+  проверить на устройстве, что показывает собранный IPA.
+
 ## Bundle ID: один вход
 
 - Единственный Bazel-вход: `build-system/appstore-configuration.json`

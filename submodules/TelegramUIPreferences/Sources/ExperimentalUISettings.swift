@@ -1,6 +1,7 @@
 import Foundation
 import TelegramCore
 import SwiftSignalKit
+import MashallahGates
 
 public struct ExperimentalUISettings: Codable, Equatable {
     public enum VideoMessageCameraMode: String, CaseIterable {
@@ -151,6 +152,9 @@ public struct ExperimentalUISettings: Codable, Equatable {
     /// M3 Expressive variant (bolder palettes). SAM-54: mandatory when M3 is on,
     /// so nil = expressive (override pins it off only when explicitly false).
     public var m3Expressive: Bool?
+    /// Mashallah feature flags (ghost, anti-delete/edit, Extera). nil = all off.
+    /// Optional so old stored settings decode; see MashallahGates.
+    public var mashallah: MashallahFeatureFlags?
     
     public static let concurrentAudioSessionDefaultsKey = "telegram.experimental.concurrentAudioSession"
 
@@ -311,7 +315,8 @@ public struct ExperimentalUISettings: Codable, Equatable {
         concurrentAudioSession: Bool = true,
         m3EnabledOverride: Bool? = nil,
         m3SeedArgb: UInt32? = nil,
-        m3Expressive: Bool? = nil
+        m3Expressive: Bool? = nil,
+        mashallah: MashallahFeatureFlags? = nil
     ) {
         self.keepChatNavigationStack = keepChatNavigationStack
         self.skipReadHistory = skipReadHistory
@@ -392,6 +397,7 @@ public struct ExperimentalUISettings: Codable, Equatable {
         self.m3EnabledOverride = m3EnabledOverride
         self.m3SeedArgb = m3SeedArgb
         self.m3Expressive = m3Expressive
+        self.mashallah = mashallah
     }
     
     public init(from decoder: Decoder) throws {
@@ -482,6 +488,7 @@ public struct ExperimentalUISettings: Codable, Equatable {
         self.m3EnabledOverride = try container.decodeIfPresent(Bool.self, forKey: "m3EnabledOverride")
         self.m3SeedArgb = try container.decodeIfPresent(Int32.self, forKey: "m3SeedArgb").map { UInt32(bitPattern: $0) }
         self.m3Expressive = try container.decodeIfPresent(Bool.self, forKey: "m3Expressive")
+        self.mashallah = try container.decodeIfPresent(MashallahFeatureFlags.self, forKey: "mashallah")
     }
     
     public func encode(to encoder: Encoder) throws {
@@ -566,6 +573,7 @@ public struct ExperimentalUISettings: Codable, Equatable {
         try container.encodeIfPresent(self.m3EnabledOverride, forKey: "m3EnabledOverride")
         try container.encodeIfPresent(self.m3SeedArgb.map { Int32(bitPattern: $0) }, forKey: "m3SeedArgb")
         try container.encodeIfPresent(self.m3Expressive, forKey: "m3Expressive")
+        try container.encodeIfPresent(self.mashallah, forKey: "mashallah")
     }
 }
 

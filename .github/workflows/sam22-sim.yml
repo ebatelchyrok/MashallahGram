@@ -1,25 +1,11 @@
 name: SAM22-sim
 
-# Тяжёлый контур CI (SAM-69): simulator IPA как артефакт, БЕЗ релиза.
-# Триггеры: workflow_dispatch (ручной, было), workflow_call (гейт для
-# autoupdate-watcher: вызов на ветке update/<tag>), pull_request
-# (types: opened/synchronize/reopened/labeled) на ветки master/dev.
-# На PR запуск идёт только с лейблом heavy-ci (см. if в job sim);
-# без лейбла job скипается и macOS-раннер не занимается.
-# Этот файл — только триггеры и гейт: тело сборки одно на всех,
-# reusable-sim-build.yml (его же зовёт ci-auto), этот файл шагов не дублирует.
-# paths-ignore НЕТ сознательно: для labeled-событий файлового диффа нет,
-# фильтр ненадёжен; экономия на docs-PR — ручная (лейбл просто не ставят).
-# Двойного sim с ci-auto нет: ci-auto скипает sim на PR с лейблом heavy-ci.
-# Nightly-cron нет сознательно: macOS-биллинг x10, кэш согревает повторный
-# labeled-запуск, cron жег бы минуты каждую ночь.
-# Замер cold/warm (честно, из CI после мержа): cold = первый labeled-прогон
-# после мержа SAM-69, warm = второй прогон на том же кэше. Шаг
-# "Cost note" reusable-лейна печатает wall-clock и оценку billed-min
-# (macOS x10, округление вверх); цифры ниже — TBD до двух пост-мерж прогонов.
-# Ориентир до кэширования (диагноз SAM-69): ~470 billed-min за холодный прогон.
-# cold: TBD billed-min (wall TBD мин); warm: TBD billed-min (wall TBD мин).
-# Быстрый контур на каждый PR — pr-fast.yml (минуты на ubuntu).
+# Ручная приёмка sim-сборки Этапа 0: simulator IPA как артефакт, БЕЗ релиза.
+# Запуск только вручную (workflow_dispatch). Правило: максимум ОДИН зелёный
+# прогон для приёмки SAM-22, дальше — только почившему апстрим-апдейту.
+# Стоимость: macOS-биллинг x10. Холодный debug_sim_arm64 ~470 billed-min
+# (замерено), тёплый (кэш попал) ~60-150. Не запускать для итераций.
+# Тело сборки — reusable-sim-build.yml (общее с CI-auto, дрейфа нет).
 
 on:
   workflow_dispatch:
@@ -28,35 +14,24 @@ on:
         description: 'Upstream tag to build (default: current checkout)'
         required: false
         default: ''
-  workflow_call:
-    inputs:
-      tag:
-        description: 'Upstream tag to build (default: current checkout)'
-        required: false
-        type: string
-        default: ''
-  pull_request:
-    branches: [master, dev]
-    types: [opened, synchronize, reopened, labeled]
 
+run-name: sam22-sim ${{ inputs.tag || 'HEAD' }}
+
+# Один прогон за раз: повторный запуск гасит предыдущий, минута не тратится дважды.
 concurrency:
-  group: sam22-sim-${{ github.event.pull_request.number || github.ref }}
+  group: sam22-sim
   cancel-in-progress: true
+
+# Least privilege: релиза и загрузки IPA наружу здесь нет.
+permissions:
+  contents: read
 
 jobs:
   sim:
-    # На PR — только с лейблом heavy-ci; остальные триггеры идут безусловно.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'heavy-ci')
-    # Тело сборки — reusable-sim-build (тот же, что зовёт ci-auto):
-    # шаги 1-в-1 как раньше здесь (debug_sim_arm64, upstream-identity,
-    # кэш sim-bazel-*, артефакт sim-ipa на 1 день). Ref — точный SHA:
-    # на dispatch/call это тип ветки, на PR — мерж-коммит, как раньше
-    # давал checkout по умолчанию (поле tag выше так же игнорировалось).
     uses: ./.github/workflows/reusable-sim-build.yml
-    with:
-      ref: ${{ github.sha }}
-    secrets: inherit
-    # Reusable просит contents:read: caller даёт скоуп явно на вызывающей
-    # джобе, иначе startup_failure (тот же грабл, что был у device-лейна).
+    # Явный грант под запрос called-файла: reusable может только понижать.
     permissions:
       contents: read
+    with:
+      ref: ${{ inputs.tag || github.ref_name }}
+    secrets: inherit

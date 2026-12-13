@@ -61,3 +61,17 @@ anti-delete/anti-edit работают только для чатов, увид�
 
 SAM-14.1 ghost, SAM-14.2 anti-delete, SAM-14.3 anti-edit, SAM-14.4 локальный
 косметик — каждый со своим флагом, acceptance — ручная проверка на симуляторе.
+
+## Реализовано (флаги OFF, сборка не проверена — нужен симулятор)
+
+- SAM-14.1: 5 гейтов (`SynchronizePeerReadState`, `ManagedAccountPresence`,
+  `ManagedLocalInputActivities`, `markStoryAsSeen` + `pushStoriesAreSeen`),
+  флаг `ghostMode` (`MashallahGates`, латч из `ExperimentalUISettings.mashallah`).
+- SAM-14.2: `MashallahDeletedSnapshots` (in-memory, expiry 1 ч, cap 1000) +
+  хук в `_internal_deleteMessages`; рендер-бейдж — фаза 2.
+- SAM-14.3: `RecentlyEditedMessages` хранит версии (`recordVersion`,
+  последние 5, `versions(of:)`); запись из StateReplay — фаза 2 (нужен
+  компилятор: `previousMessage` там rendered `Message`, стор хранит `StoreMessage`).
+- SAM-14.4: точка — `makeDefaultPresentationTheme` + M3-хук; тумблер —
+  `Mashallah: M3 theme` в Debug-настройках.
+- Тумблеры всех флагов: Debug-настройки, `Mashallah: ...` ряды (id 124–130).

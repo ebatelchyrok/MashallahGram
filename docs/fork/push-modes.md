@@ -45,6 +45,11 @@ SAM-21: тесты 6/6 были в отдельном архиве, не в эт
 - fast → Bark `level=timeSensitive`, normal → `level=active`; смена режима
   со следующего пуша, перерегистрация не нужна.
 - Дедуп двойной регистрации (10+4): KV `seen:<acct>:<id>` TTL 300 с.
+- Харднинг прототипа: `POST /admin/*` валидирует конфиг (400 на мусоре,
+  JSON под try/catch), ttl-override переживает `POST /admin/config`,
+  auth — constant-time compare; Bark non-2xx → 502 (sender retry);
+  без `BARK_SERVER`/`BARK_KEY` — явный 500 с логом; decrypt-fallback
+  логирует причину.
 - Не решено: источник таймзоны (worker-поле vs устройство), UX выдачи/
   ротации ADMIN_TOKEN.
 
