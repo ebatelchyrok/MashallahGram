@@ -343,7 +343,7 @@ alternate_icon_folders = [
     "PremiumTurbo",
 ]
 
-composer_icon_folders = ["Telegram"]
+composer_icon_folders = ["Mashallah"]
 
 [
     filegroup(
@@ -480,6 +480,14 @@ official_bundle_ids = [
     "ph.telegra.Telegraph",
     "org.telegram.Telegram-iOS",
 ]
+
+# Fork crash identity (SAM-22): the .ips filename and procName come from the
+# Mach-O name. The fork lane renames only the executable; the target
+# (//Telegram:Telegram), the .ipa (rules_apple names it %{name}.ipa) and the
+# bundle dir (Telegram.app) keep their names, so Make.py, the workflows and
+# every artifact path are untouched. Official configs (the sim lane forces
+# ph.telegra.Telegraph) evaluate to "Telegram", identical to stock.
+mashallah_app_name = "MashallahGram" if telegram_bundle_id not in official_bundle_ids else "Telegram"
 
 store_bundle_ids = [
     "ph.telegra.Telegraph",
@@ -1803,11 +1811,11 @@ plist_fragment(
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Telegram</string>
+    <string>{mashallah_app_name}</string>
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}</string>
     <key>CFBundleName</key>
-    <string>Telegram</string>
+    <string>{mashallah_app_name}</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleSignature</key>
@@ -1984,6 +1992,7 @@ plist_fragment(
     <true/>
     """.format(
         telegram_bundle_id = telegram_bundle_id,
+        mashallah_app_name = mashallah_app_name,
     )
 )
 
@@ -2018,7 +2027,7 @@ apple_prebuilt_watchos_application(
 widget_runtime_extension(
     name = "WidgetRuntimeExtension",
     host_bundle_id = telegram_bundle_id,
-    host_executable = "Telegram",
+    host_executable = mashallah_app_name,
     display_name = "Telegram",
     version_infoplists = [":VersionInfoPlist", ":BuildNumberInfoPlist"],
     # The runtime comes from its framework, as the app's does: only the entry point is the extension's own.
@@ -2032,6 +2041,7 @@ widget_runtime_extension(
 
 ios_application(
     name = "Telegram",
+    executable_name = mashallah_app_name,
     bundle_id = "{telegram_bundle_id}".format(
         telegram_bundle_id = telegram_bundle_id,
     ),

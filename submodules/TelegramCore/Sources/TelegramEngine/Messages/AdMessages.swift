@@ -1,6 +1,7 @@
 import Foundation
 import Postbox
 import SwiftSignalKit
+import MashallahGates
 internal import TelegramApi
 
 private class AdMessagesHistoryContextImpl {
@@ -285,7 +286,14 @@ public class AdMessagesHistoryContext {
             
             self.impl.with { impl in
                 let stateDisposable = impl.state.get().start(next: { state in
-                    subscriber.putNext((state.interPostInterval, state.messages, state.startDelay, state.betweenDelay))
+                    // SAM-15.2 Extera filters hook: suppress sponsored messages at the
+                    // single display chokepoint. Fetch/cache/markAsSeen still run.
+                    // OFF by default: zero behavior change.
+                    if MashallahFeatureGates.exteraFilters {
+                        subscriber.putNext((state.interPostInterval, [], state.startDelay, state.betweenDelay))
+                    } else {
+                        subscriber.putNext((state.interPostInterval, state.messages, state.startDelay, state.betweenDelay))
+                    }
                 })
                 disposable.set(stateDisposable)
             }

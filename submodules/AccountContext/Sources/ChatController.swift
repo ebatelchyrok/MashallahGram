@@ -8,6 +8,7 @@ import SwiftSignalKit
 import TelegramPresentationData
 import TelegramUIPreferences
 import CoreList
+import MashallahGates
 
 public final class ChatMessageItemAssociatedData: Equatable {
     public enum ChannelDiscussionGroupStatus: Equatable {
@@ -443,15 +444,22 @@ public struct ChatInterfaceForwardOptionsState: Codable, Equatable {
     public var hideNames: Bool
     public var hideCaptions: Bool
     public var unhideNamesOnCaptionChange: Bool
+    // Extera (SAM-15.1): additive optionals, nil = stock behavior.
+    public var hideSender: Bool?
+    public var sendWithoutQuote: Bool?
+    public var editedCaption: String?
     
     public static func ==(lhs: ChatInterfaceForwardOptionsState, rhs: ChatInterfaceForwardOptionsState) -> Bool {
-        return lhs.hideNames == rhs.hideNames && lhs.hideCaptions == rhs.hideCaptions && lhs.unhideNamesOnCaptionChange == rhs.unhideNamesOnCaptionChange
+        return lhs.hideNames == rhs.hideNames && lhs.hideCaptions == rhs.hideCaptions && lhs.unhideNamesOnCaptionChange == rhs.unhideNamesOnCaptionChange && lhs.hideSender == rhs.hideSender && lhs.sendWithoutQuote == rhs.sendWithoutQuote && lhs.editedCaption == rhs.editedCaption
     }
     
-    public init(hideNames: Bool, hideCaptions: Bool, unhideNamesOnCaptionChange: Bool) {
+    public init(hideNames: Bool, hideCaptions: Bool, unhideNamesOnCaptionChange: Bool, hideSender: Bool? = nil, sendWithoutQuote: Bool? = nil, editedCaption: String? = nil) {
         self.hideNames = hideNames
         self.hideCaptions = hideCaptions
         self.unhideNamesOnCaptionChange = unhideNamesOnCaptionChange
+        self.hideSender = hideSender
+        self.sendWithoutQuote = sendWithoutQuote
+        self.editedCaption = editedCaption
     }
 
     public init(from decoder: Decoder) throws {
@@ -460,6 +468,9 @@ public struct ChatInterfaceForwardOptionsState: Codable, Equatable {
         self.hideNames = (try? container.decodeIfPresent(Bool.self, forKey: "hn")) ?? false
         self.hideCaptions = (try? container.decodeIfPresent(Bool.self, forKey: "hc")) ?? false
         self.unhideNamesOnCaptionChange = false
+        self.hideSender = (try? container.decodeIfPresent(Bool.self, forKey: "exHideSender")) ?? nil
+        self.sendWithoutQuote = (try? container.decodeIfPresent(Bool.self, forKey: "exNoQuote")) ?? nil
+        self.editedCaption = (try? container.decodeIfPresent(String.self, forKey: "exCaption")) ?? nil
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -467,6 +478,33 @@ public struct ChatInterfaceForwardOptionsState: Codable, Equatable {
 
         try container.encode(self.hideNames, forKey: "hn")
         try container.encode(self.hideCaptions, forKey: "hc")
+        try container.encodeIfPresent(self.hideSender, forKey: "exHideSender")
+        try container.encodeIfPresent(self.sendWithoutQuote, forKey: "exNoQuote")
+        try container.encodeIfPresent(self.editedCaption, forKey: "exCaption")
+    }
+
+    // Extera gates live here (AccountContext deps on MashallahGates) so targets
+    // without the dep (e.g. PeerSelectionController) can honor them through state.
+    // Flag OFF (default) returns nil, which every consumer treats as "stock path".
+    public var gatedHideSender: Bool? {
+        guard MashallahFeatureGates.exteraForward else {
+            return nil
+        }
+        return self.hideSender
+    }
+
+    public var gatedSendWithoutQuote: Bool? {
+        guard MashallahFeatureGates.exteraForward else {
+            return nil
+        }
+        return self.sendWithoutQuote
+    }
+
+    public var gatedEditedCaption: String? {
+        guard MashallahFeatureGates.exteraForward else {
+            return nil
+        }
+        return self.editedCaption
     }
 }
 
@@ -829,10 +867,17 @@ public enum ChatControllerSubject: Equatable {
     public struct ForwardOptions: Equatable {
         public var hideNames: Bool
         public var hideCaptions: Bool
+        // Extera (SAM-15.1): additive optionals mirroring ChatInterfaceForwardOptionsState, nil = stock behavior.
+        public var hideSender: Bool?
+        public var sendWithoutQuote: Bool?
+        public var editedCaption: String?
         
-        public init(hideNames: Bool, hideCaptions: Bool) {
+        public init(hideNames: Bool, hideCaptions: Bool, hideSender: Bool? = nil, sendWithoutQuote: Bool? = nil, editedCaption: String? = nil) {
             self.hideNames = hideNames
             self.hideCaptions = hideCaptions
+            self.hideSender = hideSender
+            self.sendWithoutQuote = sendWithoutQuote
+            self.editedCaption = editedCaption
         }
     }
     

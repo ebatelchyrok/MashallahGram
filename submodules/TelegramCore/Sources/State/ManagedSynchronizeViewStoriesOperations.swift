@@ -3,6 +3,7 @@ import Postbox
 import SwiftSignalKit
 internal import TelegramApi
 import MtProtoKit
+import MashallahGates
 
 private final class ManagedSynchronizeViewStoriesOperationsHelper {
     /// The running entry of each peer, by its merged index, and its run.
@@ -133,6 +134,10 @@ func managedSynchronizeViewStoriesOperations(postbox: Postbox, network: Network,
 }
 
 private func pushStoriesAreSeen(postbox: Postbox, network: Network, stateManager: AccountStateManager, peer: Peer, operation: SynchronizeViewStoriesOperation, once: SyncCoreOutboxAttempt? = nil) -> Signal<Void, NoError> {
+    // Mashallah ghost: drop the queued view op locally, send nothing.
+    if MashallahFeatureGates.ghostMode {
+        return .complete()
+    }
     guard let inputPeer = apiInputPeer(peer) else {
         return .complete()
     }

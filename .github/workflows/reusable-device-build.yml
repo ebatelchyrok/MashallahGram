@@ -124,27 +124,6 @@ jobs:
           cp -R "$GITHUB_WORKSPACE" /Users/Shared/
           mv "/Users/Shared/$(basename "$GITHUB_WORKSPACE")" /Users/Shared/telegram-ios
 
-      - name: Free runner disk before build
-        # Чекаут в $GITHUB_WORKSPACE после копирования в канонический каталог
-        # больше не нужен: сборка идёт из /Users/Shared/telegram-ios. Удаление
-        # убирает вторую полную копию дерева (история + сабмодули): device-билд
-        # дважды умирал с No space left on device (47595586392, 47599015626),
-        # а sim с тем же кодом зелёный — дело не в коде, а в месте на диске.
-        run: |
-          set -euo pipefail
-          echo "--- disk before cleanup ---"
-          df -h / /private/var/tmp 2>/dev/null || df -h
-          if [ "$GITHUB_WORKSPACE" != "/Users/Shared/telegram-ios" ]; then
-            # Сам каталог удалять нельзя: последующие шаги стартуют с
-            # working directory = $GITHUB_WORKSPACE и падают с
-            # "No such file or directory" (run 47841125572). Чистим
-            # содержимое, каталог оставляем пустым.
-            find "$GITHUB_WORKSPACE" -mindepth 1 -delete
-          fi
-          rm -rf ~/Library/Developer/Xcode/DerivedData 2>/dev/null || true
-          echo "--- disk after cleanup ---"
-          df -h / /private/var/tmp 2>/dev/null || df -h
-
       - name: Host unit tests (fail fast)
         run: |
           set -euo pipefail
@@ -160,26 +139,12 @@ jobs:
             --target=//submodules/MashallahM3:MashallahM3Tests \
             --target=//submodules/MashallahGates:MashallahGatesTests
 
-      - name: Ensure fork verification profiles
-        # На dev до вливания master (PR #14) вендоренного
-        # build-system/verify-profiles-fork/ нет. Материализуем его здесь из
-        # версионированных входов (fake-codesigning + SelfSigned.p12) —
-        # тот же смысл, что вендоренные: самоподписанный серт из шага выше,
-        # свежие даты. После мержа каталог уже есть — скрипт видит
-        # Telegram.mobileprovision и ничего не делает, lane идёт как на master.
-        run: |
-          set -euo pipefail
-          cd /Users/Shared/telegram-ios
-          TEAM_ID=$(python3 -c 'import json;print(json.load(open("/tmp/mashallah-config.json"))["team_id"])')
-          BUNDLE_ID=$(python3 -c 'import json;print(json.load(open("/tmp/mashallah-config.json"))["bundle_id"])')
-          python3 -u build-system/Make/GenerateForkVerifyProfiles.py \
-            --team-id="$TEAM_ID" \
-            --bundle-id="$BUNDLE_ID"
-
       - name: Check verification profiles
-        # Проверка одна для вендоренных и сгенерированных профилей и не
-        # ослаблена: наличие, CMS-целостность, application-identifier форка,
-        # срок действия. Падает так же громко, как раньше.
+        # build-system/verify-profiles: предсгенерированы локально
+        # (tools/make-verify-profiles.py) из свежих fake-профилей: внутри
+        # самоподписанный серт (совпадает с установленным шагом выше, codesign
+        # находит identity), даты до 2029. Генерация на раннере не нужна и не
+        # используется: ей требуется macOS openssl с legacy-PBE.
         run: |
           set -euo pipefail
           cd /Users/Shared/telegram-ios

@@ -82,13 +82,23 @@ public struct StandaloneSendEnqueueMessage {
     public struct ForwardOptions {
         public var hideNames: Bool
         public var hideCaptions: Bool
+        // Extera (SAM-15.1): additive optionals, nil = stock behavior.
+        public var hideSender: Bool?
+        public var sendWithoutQuote: Bool?
+        public var editedCaption: String?
         
         public init(
             hideNames: Bool,
-            hideCaptions: Bool
+            hideCaptions: Bool,
+            hideSender: Bool? = nil,
+            sendWithoutQuote: Bool? = nil,
+            editedCaption: String? = nil
         ) {
             self.hideNames = hideNames
             self.hideCaptions = hideCaptions
+            self.hideSender = hideSender
+            self.sendWithoutQuote = sendWithoutQuote
+            self.editedCaption = editedCaption
         }
     }
     
@@ -195,7 +205,7 @@ public func standaloneSendEnqueueMessages(
             attributes.append(ReplyMessageAttribute(messageId: replyToMessageId, threadMessageId: nil, quote: nil, isQuote: false, innerSubject: nil))
         }
         if let forwardOptions = message.forwardOptions {
-            attributes.append(ForwardOptionsMessageAttribute(hideNames: forwardOptions.hideNames, hideCaptions: forwardOptions.hideCaptions))
+            attributes.append(ForwardOptionsMessageAttribute(hideNames: forwardOptions.hideNames, hideCaptions: forwardOptions.hideCaptions, hideSender: forwardOptions.hideSender, sendWithoutQuote: forwardOptions.sendWithoutQuote, editedCaption: forwardOptions.editedCaption))
         }
         if message.isSilent {
             attributes.append(NotificationInfoMessageAttribute(flags: .muted))
