@@ -1544,6 +1544,18 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     })))
                 }
                 
+                // Mashallah: "Keep edit history" row, shown only for a message whose edits were recorded.
+                if mashallahMessageHasEditHistory(message) {
+                    actions.append(.action(ContextMenuActionItem(text: "Edit history", icon: { theme in
+                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Message"), color: theme.actionSheet.primaryTextColor)
+                    }, action: { _, f in
+                        f(.default)
+                        mashallahPresentEditHistory(context: context, message: message, present: { controller in
+                            controllerInteraction.presentController(controller, nil)
+                        })
+                    })))
+                }
+                
                 if isSpeakSelectionEnabled() && !messageText.isEmpty {
                     actions.append(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Conversation_ContextMenuSpeak, icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Message"), color: theme.actionSheet.primaryTextColor)
