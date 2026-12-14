@@ -15,6 +15,8 @@ public struct MashallahFeatureFlags: Codable, Equatable {
     public var exteraForward: Bool
     public var exteraTranslator: Bool
     public var exteraFilters: Bool
+    /// Reader mode for broadcast channels: the chat is shown bubble-free (flat, full width).
+    public var channelReader: Bool
 
     public init(ghostMode: Bool = false,
                 antiDelete: Bool = false,
@@ -22,7 +24,8 @@ public struct MashallahFeatureFlags: Codable, Equatable {
                 localCosmetic: Bool = false,
                 exteraForward: Bool = false,
                 exteraTranslator: Bool = false,
-                exteraFilters: Bool = false) {
+                exteraFilters: Bool = false,
+                channelReader: Bool = false) {
         self.ghostMode = ghostMode
         self.antiDelete = antiDelete
         self.antiEdit = antiEdit
@@ -30,6 +33,7 @@ public struct MashallahFeatureFlags: Codable, Equatable {
         self.exteraForward = exteraForward
         self.exteraTranslator = exteraTranslator
         self.exteraFilters = exteraFilters
+        self.channelReader = channelReader
     }
 
     // Resilient decode: a partial/old blob must never throw (that would reset
@@ -43,6 +47,7 @@ public struct MashallahFeatureFlags: Codable, Equatable {
         self.exteraForward = try container.decodeIfPresent(Bool.self, forKey: .exteraForward) ?? false
         self.exteraTranslator = try container.decodeIfPresent(Bool.self, forKey: .exteraTranslator) ?? false
         self.exteraFilters = try container.decodeIfPresent(Bool.self, forKey: .exteraFilters) ?? false
+        self.channelReader = try container.decodeIfPresent(Bool.self, forKey: .channelReader) ?? false
     }
 }
 
@@ -73,4 +78,5 @@ public final class MashallahFeatureGates {
     public static var exteraForward: Bool { read(\.exteraForward) }
     public static var exteraTranslator: Bool { read(\.exteraTranslator) }
     public static var exteraFilters: Bool { read(\.exteraFilters) }
+    public static var channelReader: Bool { read(\.channelReader) }
 }
