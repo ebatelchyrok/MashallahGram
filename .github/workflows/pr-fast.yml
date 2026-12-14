@@ -20,6 +20,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  hook-registry:
+    # Устойчивость к апстриму: все точки входа форка в апстримные файлы
+    # перечислены в tools/hook-registry.txt (tools/check-hooks.py).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'false'
+          fetch-depth: '1'
+      - name: Check fork hook registry
+        run: python3 tools/check-hooks.py
+
   configs:
     # Валидация конфигов сборки: JSON парсится, обязательные ключи на месте,
     # jq-инжект API-пары работает по тому же паттерну, что в sam22-sim/build.
