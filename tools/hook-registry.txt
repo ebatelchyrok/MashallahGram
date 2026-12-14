@@ -6,6 +6,8 @@ submodules/ChatListUI/Sources/Node/ChatListNodeEntries.swift
 submodules/DebugSettingsUI/Sources/DebugController.swift
 submodules/Postbox/Sources/RecentlyEditedMessages.swift
 submodules/SegmentedControlNode/Sources/SegmentedControlNode.swift
+submodules/SettingsUI/Sources/DeleteAccountOptionsController.swift
+submodules/SettingsUI/Sources/LogoutOptionsController.swift
 submodules/TelegramCore/Sources/Account/AccountManager.swift
 submodules/TelegramCore/Sources/PendingMessages/EnqueueMessage.swift
 submodules/TelegramCore/Sources/State/ManagedAccountPresence.swift
@@ -23,8 +25,14 @@ submodules/TelegramPresentationData/Sources/PresentationData.swift
 submodules/TelegramPresentationData/Sources/PresentationTheme.swift
 submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/StringForMessageTimestampStatus.swift
 submodules/TelegramUI/Components/OpenUserGeneratedUrl/Sources/OpenUserGeneratedUrl.swift
+submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift
+submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift
 submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift
+submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsActions.swift
+submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsRowViews.swift
 submodules/TelegramUI/Components/PeerSelectionController/Sources/PeerSelectionControllerNode.swift
+submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift
+submodules/TelegramUI/Components/Settings/SettingsModel/Tests/SettingsModelTests.swift
 submodules/TelegramUI/Sources/Chat/ChatMessageActionOptions.swift
 submodules/TelegramUI/Sources/ChatController.swift
 submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
