@@ -22,6 +22,7 @@ private enum MashallahToggle: Int, CaseIterable {
     case exteraForward
     case exteraTranslator
     case exteraFilters
+    case channelReader
 
     var title: String {
         switch self {
@@ -31,6 +32,7 @@ private enum MashallahToggle: Int, CaseIterable {
         case .exteraForward: return "Forward without sender"
         case .exteraTranslator: return "Alternative translator"
         case .exteraFilters: return "Hide ads and stories"
+        case .channelReader: return "Channel reader mode"
         }
     }
 
@@ -42,6 +44,7 @@ private enum MashallahToggle: Int, CaseIterable {
         case .exteraForward: return flags.exteraForward
         case .exteraTranslator: return flags.exteraTranslator
         case .exteraFilters: return flags.exteraFilters
+        case .channelReader: return flags.channelReader
         }
     }
 
@@ -53,6 +56,7 @@ private enum MashallahToggle: Int, CaseIterable {
         case .exteraForward: flags.exteraForward = value
         case .exteraTranslator: flags.exteraTranslator = value
         case .exteraFilters: flags.exteraFilters = value
+        case .channelReader: flags.channelReader = value
         }
     }
 }
@@ -174,6 +178,10 @@ private func mashallahSettingsEntries(settings: ExperimentalUISettings) -> [Mash
     entries.append(.header(next(), "PRIVACY"))
     entries.append(.toggle(next(), .ghostMode, MashallahToggle.ghostMode.value(in: flags)))
     entries.append(.footer(next(), "Ghost mode does not send read receipts, online status, typing or story views."))
+
+    entries.append(.header(next(), "READING"))
+    entries.append(.toggle(next(), .channelReader, MashallahToggle.channelReader.value(in: flags)))
+    entries.append(.footer(next(), "Reader mode shows channel posts as a flat, full-width feed without bubbles."))
 
     entries.append(.header(next(), "MESSAGES"))
     entries.append(.toggle(next(), .antiDelete, MashallahToggle.antiDelete.value(in: flags)))
