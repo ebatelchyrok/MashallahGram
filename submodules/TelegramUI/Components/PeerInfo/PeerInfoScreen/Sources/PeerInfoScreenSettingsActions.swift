@@ -2,6 +2,7 @@ import Foundation
 import UIKit
 import Display
 import AccountContext
+import DebugSettingsUI
 import SwiftSignalKit
 import TelegramCore
 import SettingsUI
@@ -156,6 +157,8 @@ extension PeerInfoScreenNode {
             push(dataAndStorageController(context: self.context))
         case .appearance:
             push(themeSettingsController(context: self.context))
+        case .mashallah:
+            push(mashallahSettingsController(sharedContext: self.context.sharedContext))
         case .language:
             push(LocalizationListController(context: self.context))
         case .premium:
