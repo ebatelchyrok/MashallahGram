@@ -71,7 +71,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
-            git fetch --quiet --filter=blob:none --unshallow origin
+            git fetch --quiet --no-recurse-submodules --filter=blob:none --unshallow origin
           fi
           git rev-list --count HEAD
 
