@@ -6,6 +6,7 @@ submodules/ChatListUI/Sources/Node/ChatListNodeEntries.swift
 submodules/DebugSettingsUI/Sources/DebugController.swift
 submodules/Postbox/Sources/RecentlyEditedMessages.swift
 submodules/SegmentedControlNode/Sources/SegmentedControlNode.swift
+submodules/TelegramCore/Sources/PendingMessages/EnqueueMessage.swift
 submodules/TelegramCore/Sources/State/ManagedAccountPresence.swift
 submodules/TelegramCore/Sources/State/ManagedLocalInputActivities.swift
 submodules/TelegramCore/Sources/State/ManagedSynchronizeViewStoriesOperations.swift
