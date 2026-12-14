@@ -2830,7 +2830,7 @@ private func debugControllerEntries(context: AccountContext?, sharedContext: Sha
         entries.append(.callDred(experimentalSettings.callDredOverride))
         // SAM-54: M3 Expressive reachability. Order-safe tail of the
         // experiments section (124 > 123); the theme layer repaints live.
-        entries.append(.m3Enabled(presentationData.theme, experimentalSettings.m3EnabledOverride ?? false))
+        entries.append(.m3Enabled(presentationData.theme, experimentalSettings.m3EnabledOverride ?? true))
         entries.append(.m3Seed(presentationData.theme, experimentalSettings.m3SeedArgb))
         // Mashallah flags, ids 126-132 in append order.
         entries.append(.mashallahGhostMode(experimentalSettings.mashallah?.ghostMode ?? false))
@@ -2839,7 +2839,7 @@ private func debugControllerEntries(context: AccountContext?, sharedContext: Sha
         entries.append(.mashallahExteraForward(experimentalSettings.mashallah?.exteraForward ?? false))
         entries.append(.mashallahExteraTranslator(experimentalSettings.mashallah?.exteraTranslator ?? false))
         entries.append(.mashallahExteraFilters(experimentalSettings.mashallah?.exteraFilters ?? false))
-        entries.append(.mashallahM3(experimentalSettings.m3EnabledOverride ?? false))
+        entries.append(.mashallahM3(experimentalSettings.m3EnabledOverride ?? true))
 
         entries.append(.logTranslationRecognition(experimentalSettings.logLanguageRecognition))
         entries.append(.resetTranslationStates)
