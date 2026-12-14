@@ -258,5 +258,9 @@ public func stringForMessageTimestampStatus(
         }
     }
     
+    if message.attributes.contains(where: { $0 is MashallahDeletedMessageAttribute }) {
+        dateText = "deleted \(dateText)"
+    }
+    
     return dateText
 }

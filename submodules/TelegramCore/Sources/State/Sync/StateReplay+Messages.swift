@@ -324,7 +324,9 @@ extension ReplayContext {
         deleteEphemeralMessages(transaction: transaction, peerId: peerId, ids: ids)
     }
     
-    func applyDeleteMessagesWithGlobalIds(_ ids: [Int32]) {
+    func applyDeleteMessagesWithGlobalIds(_ allIds: [Int32]) {
+        // Mashallah: "Keep deleted messages" marks stored cloud messages instead of deleting them (flag off: unchanged).
+        let ids = mashallahKeepDeletedMessages(transaction: transaction, globalIds: allIds)
         // An id that names no stored message names no chat: the counters that could count it are forgotten.
         let attributed = transaction.messageIdsForGlobalIds(ids).count
         var resourceIds: [MediaResourceId] = []
@@ -334,17 +336,19 @@ extension ReplayContext {
         if !resourceIds.isEmpty {
             let _ = mediaBox.removeCachedResources(Array(Set(resourceIds)), force: true).start()
         }
-        deletedMessageIds.append(contentsOf: ids.map { .global($0) })
+        deletedMessageIds.append(contentsOf: allIds.map { .global($0) })
         if attributed < Set(ids).count {
             forgetMessageCountersOfUnattributedIds(transaction: transaction)
         }
     }
     
-    func applyDeleteMessages(_ ids: [MessageId]) {
+    func applyDeleteMessages(_ allIds: [MessageId]) {
+        // Mashallah: "Keep deleted messages" marks stored cloud messages instead of deleting them (flag off: unchanged).
+        let ids = mashallahKeepDeletedMessages(transaction: transaction, ids: allIds)
         _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, manualAddMessageThreadStatsDifference: { id, add, remove in
             self.addMessageThreadStatsDifference(threadKey: id, remove: remove, addedMessagePeer: nil, addedMessageId: nil, isOutgoing: false)
         })
-        deletedMessageIds.append(contentsOf: ids.map { .messageId($0) })
+        deletedMessageIds.append(contentsOf: allIds.map { .messageId($0) })
     }
     
     func applyUpdateMinAvailableMessage(_ id: MessageId) {
