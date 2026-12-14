@@ -183,14 +183,15 @@ public func makePresentationTheme(mediaBox: MediaBox, themeReference: Presentati
     return theme
 }
 
-/// Mashallah M3 hook. Builds the override from experimental settings; nil = off.
+/// Mashallah M3 hook. Builds the override from experimental settings. M3 Expressive is ON by default
+/// (nil = on, also on fresh installs); only an explicit `m3EnabledOverride == false` turns it off.
 /// The recolour reuses the stock accent/bubble machinery (.attheme path), so a
 /// seed change repaints the client with no component edits. Separators use
 /// outlineVariant, sheet/menu containers surfaceContainer, list/chat surfaces
 /// on both themes the ladder, incoming bubbles the neutral container; full
 /// per-role mapping stays out (thin patch layer).
 public func m3OverrideFromExperimentalSettings(_ settings: ExperimentalUISettings) -> MashallahM3.M3Override? {
-    guard settings.m3EnabledOverride == true else {
+    guard settings.m3EnabledOverride != false else {
         return nil
     }
     return MashallahM3.M3Override(
