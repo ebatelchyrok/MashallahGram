@@ -12,6 +12,7 @@ import AlertComponent
 import AlertCheckComponent
 import AlertWebpagePreviewComponent
 import UrlHandling
+import MashallahGates
 
 public func openUserGeneratedUrl(
     context: AccountContext,
@@ -107,15 +108,19 @@ public func openUserGeneratedUrl(
     // A login part hides the host the link opens (see `externalUrlWithLoginPart`).
     let loginPartUrl = externalUrlWithLoginPart(url)
 
+    // Mashallah: a plain mismatched link may skip its prompt; one that is concealed for a security reason may not.
+    var concealedForSecurity = false
     if forceConcealed || loginPartUrl != nil {
         concealed = true
+        concealedForSecurity = true
     } else if let parsedUrl = parseInternalUrl(sharedContext: context.sharedContext, context: context, query: url) {
         if case .proxy = parsedUrl {
             concealed = true
+            concealedForSecurity = true
         }
     }
 
-    if concealed && !skipConcealedAlert {
+    if concealed && !skipConcealedAlert && !(MashallahFeatureGates.option(.skipLinkWarning) && !concealedForSecurity) {
         // For a login part the prompt shows the host the link really opens. The external-URL opener asks about such
         // a link as well, so accepting it here tells the opener it has been confirmed.
         let displayUrl = loginPartUrl.map { urlRemovingLoginPart($0).absoluteString } ?? parsedString
