@@ -116,6 +116,16 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
         }
     }
 
+    // SAM-53: чем клиент представился серверу, без секретов: api_id, длина и форма hash, бандл, версия.
+    // Если api_id/hash из CI-секретов битые (пробел, перевод строки), это видно сразу в алерте.
+    private func sam53ClientDiagnostics() -> String {
+        let hash = self.apiHash
+        let hashShape = hash.count == 32 && hash.allSatisfy({ $0.isHexDigit && !$0.isUppercase }) ? "ok" : "UNEXPECTED"
+        let bundleId = Bundle.main.bundleIdentifier ?? "?"
+        let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?"
+        return " [api_id=\(self.apiId) hash_len=\(hash.count) hash_shape=\(hashShape) bundle=\(bundleId) v=\(version)]"
+    }
+
     // SAM-72: кнопка копирования точного кода ошибки сервера в алерт.
     // Заголовок — существующая строка, новых ключей локализации не требуется.
     private func sam72CopyErrorAction(rawLog: String) -> TextAlertAction {
@@ -332,7 +342,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                                 controller.inProgress = false
                                 // SAM-53: сырая ошибка в лог устройства — явные code/description, диагноз для device-прогона.
                                 // SAM-72: та же строка — в UI и в буфер обмена, владелец не может прислать NSLog.
-                                let rawLog = sam53AuthCodeErrorLog(error, operation: "auth.sendCode")
+                                let rawLog = sam53AuthCodeErrorLog(error, operation: "auth.sendCode") + strongSelf.sam53ClientDiagnostics()
                                 NSLog("%@", rawLog)
                                 if case let .limitExceeded(info) = error, let seconds = sam72FloodWaitSeconds(info.1) {
                                     strongSelf.sam72SendCodeBlockedUntil = Date().addingTimeInterval(TimeInterval(seconds))
@@ -809,7 +819,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                             controller.inProgress = false
                             // SAM-53: сырая ошибка в лог устройства — явные code/description, диагноз для device-прогона.
                             // SAM-72: та же строка — в UI и в буфер обмена, владелец не может прислать NSLog.
-                            let rawLog = sam53AuthCodeErrorLog(error, operation: "auth.resendCode")
+                            let rawLog = sam53AuthCodeErrorLog(error, operation: "auth.resendCode") + strongSelf.sam53ClientDiagnostics()
                             NSLog("%@", rawLog)
                             if case let .limitExceeded(info) = error, let seconds = sam72FloodWaitSeconds(info.1) {
                                 strongSelf.sam72SendCodeBlockedUntil = Date().addingTimeInterval(TimeInterval(seconds))
