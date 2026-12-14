@@ -6,6 +6,8 @@ submodules/ChatListUI/Sources/Node/ChatListNodeEntries.swift
 submodules/DebugSettingsUI/Sources/DebugController.swift
 submodules/Postbox/Sources/RecentlyEditedMessages.swift
 submodules/SegmentedControlNode/Sources/SegmentedControlNode.swift
+submodules/SettingsUI/Sources/DeleteAccountOptionsController.swift
+submodules/SettingsUI/Sources/LogoutOptionsController.swift
 submodules/TelegramCore/Sources/State/ManagedAccountPresence.swift
 submodules/TelegramCore/Sources/State/ManagedLocalInputActivities.swift
 submodules/TelegramCore/Sources/State/ManagedSynchronizeViewStoriesOperations.swift
@@ -18,6 +20,7 @@ submodules/TelegramPresentationData/Sources/ComponentsThemes.swift
 submodules/TelegramPresentationData/Sources/MakePresentationTheme.swift
 submodules/TelegramPresentationData/Sources/PresentationData.swift
 submodules/TelegramPresentationData/Sources/PresentationTheme.swift
+submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift
 submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift
 submodules/TelegramUI/Components/PeerSelectionController/Sources/PeerSelectionControllerNode.swift
 submodules/TelegramUI/Sources/Chat/ChatMessageActionOptions.swift
