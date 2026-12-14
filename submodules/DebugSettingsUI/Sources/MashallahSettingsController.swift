@@ -167,7 +167,7 @@ private func mashallahSettingsEntries(settings: ExperimentalUISettings) -> [Mash
     }
 
     entries.append(.header(next(), "DESIGN"))
-    entries.append(.m3Enabled(next(), settings.m3EnabledOverride ?? false))
+    entries.append(.m3Enabled(next(), settings.m3EnabledOverride ?? true))
     entries.append(.m3Seed(next(), settings.m3SeedArgb))
     entries.append(.footer(next(), "Material 3 Expressive recolors the client from one seed color."))
 
