@@ -55,6 +55,7 @@ swift_library(
         ":ProfileScreenBundle",
     ],
     deps = [
+        "//submodules/DebugSettingsUI:DebugSettingsUI",
         "//submodules/AccountContext",
         "//submodules/AccountUtils",
         "//submodules/CallListUI",

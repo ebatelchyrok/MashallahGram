@@ -2,7 +2,7 @@
 """Patch-layer guard: every upstream Swift file that references fork code must be registered.
 
 Fork-owned files/modules have "Mashallah" in their path and are free. Any OTHER tracked
-.swift file whose text mentions "Mashallah" is a hook into upstream code: it must be listed
+.swift file whose text mentions "Mashallah" (any case) is a hook into upstream code: it must be listed
 in tools/hook-registry.txt (one path per line). Fails when
   - an unregistered file starts referencing the fork (a new, undocumented hook), or
   - a registered file no longer references it (stale line: the hook was removed or lost
@@ -14,9 +14,9 @@ import subprocess, sys
 REGISTRY = "tools/hook-registry.txt"
 
 def current():
-    out = subprocess.run(["git", "grep", "-l", "-I", "Mashallah", "--", "*.swift"],
+    out = subprocess.run(["git", "grep", "-l", "-I", "-i", "Mashallah", "--", "*.swift"],
                          capture_output=True, text=True).stdout.split()
-    return sorted(f for f in out if "Mashallah" not in f)
+    return sorted(f for f in out if "mashallah" not in f.lower())
 
 def main():
     now = current()
