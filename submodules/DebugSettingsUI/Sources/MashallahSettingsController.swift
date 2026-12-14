@@ -66,6 +66,8 @@ private func mashallahOptionTitle(_ option: MashallahOption) -> String {
     case .ghostSilentSend: return "Send without sound"
     case .showSeconds: return "Seconds in message time"
     case .skipLinkWarning: return "Skip link warning"
+    case .hideShareButton: return "Hide share button"
+    case .noGreetingSticker: return "No greeting sticker"
     }
 }
 
@@ -211,6 +213,8 @@ private func mashallahSettingsEntries(settings: ExperimentalUISettings) -> [Mash
     entries.append(.header(next(), "CHAT"))
     entries.append(.option(next(), .showSeconds, flags.value(.showSeconds)))
     entries.append(.option(next(), .skipLinkWarning, flags.value(.skipLinkWarning)))
+    entries.append(.option(next(), .hideShareButton, flags.value(.hideShareButton)))
+    entries.append(.option(next(), .noGreetingSticker, flags.value(.noGreetingSticker)))
     entries.append(.footer(next(), "The link warning is still shown for proxy links and links that hide their real host."))
 
     entries.append(.header(next(), "EXTRA"))

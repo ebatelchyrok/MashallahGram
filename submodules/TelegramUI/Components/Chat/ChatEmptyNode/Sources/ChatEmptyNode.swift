@@ -1,4 +1,5 @@
 import Foundation
+import MashallahGates
 import UIKit
 import AsyncDisplayKit
 import Display
@@ -201,6 +202,9 @@ public final class ChatEmptyNodeGreetingChatContent: ASDisplayNode, ChatEmptyNod
             let sticker: Signal<TelegramMediaFile?, NoError>
             if let customStickerFile {
                 sticker = .single(customStickerFile)
+            } else if MashallahFeatureGates.option(.noGreetingSticker) {
+                // Mashallah: "No greeting sticker" (option off: unchanged).
+                sticker = .single(nil)
             } else {
                 sticker = chatEmptyNodeGreetingSticker(preloaded: interfaceState.greetingData?.sticker, random: self.context.engine.stickers.randomGreetingSticker()
                 |> map { item -> TelegramMediaFile? in

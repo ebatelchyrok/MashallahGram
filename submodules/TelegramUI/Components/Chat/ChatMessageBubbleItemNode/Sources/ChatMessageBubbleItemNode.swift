@@ -89,6 +89,7 @@ import TelegramAnimatedStickerNode
 import AvatarNode
 import ChatMessageSuggestedPostInfoNode
 import PremiumAlertController
+import MashallahGates
 
 /// Without bubbles, the time after the author's name (and a post's views after it), as offsets from the end of the name.
 private struct BubblelessHeaderTime {
@@ -2167,6 +2168,10 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 // A feed row: the host offers its own ways to share.
                 needsShareButton = false
                 needsSummarizeButton = false
+            }
+            // Mashallah: "Hide share button" (option off: unchanged).
+            if MashallahFeatureGates.option(.hideShareButton) {
+                needsShareButton = false
             }
             
             if (item.associatedData.isCopyProtectionEnabled || item.message.isCopyProtected() || item.message.containsSecretMedia) {
