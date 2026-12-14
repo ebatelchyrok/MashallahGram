@@ -86,8 +86,35 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
 
     // SAM-72: пока активен серверный FLOOD_WAIT — повторные sendCode/resendCode
     // запрещены. Один тап — один запрос, страхующий блок переживает смену экранов.
-    private var sam72SendCodeBlockedUntil: Date?
-    private var sam72SendCodeBlockedRawLog: String?
+    // Срок и сырой лог хранятся в UserDefaults, чтобы перезапуск приложения не открывал блок раньше времени.
+    private static let sam72BlockedUntilKey = "sam72.sendCodeBlockedUntil"
+    private static let sam72BlockedRawLogKey = "sam72.sendCodeBlockedRawLog"
+
+    private var sam72SendCodeBlockedUntil: Date? {
+        get {
+            let timestamp = UserDefaults.standard.double(forKey: AuthorizationSequenceController.sam72BlockedUntilKey)
+            return timestamp > 0 ? Date(timeIntervalSince1970: timestamp) : nil
+        }
+        set {
+            if let newValue {
+                UserDefaults.standard.set(newValue.timeIntervalSince1970, forKey: AuthorizationSequenceController.sam72BlockedUntilKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: AuthorizationSequenceController.sam72BlockedUntilKey)
+            }
+        }
+    }
+    private var sam72SendCodeBlockedRawLog: String? {
+        get {
+            return UserDefaults.standard.string(forKey: AuthorizationSequenceController.sam72BlockedRawLogKey)
+        }
+        set {
+            if let newValue {
+                UserDefaults.standard.set(newValue, forKey: AuthorizationSequenceController.sam72BlockedRawLogKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: AuthorizationSequenceController.sam72BlockedRawLogKey)
+            }
+        }
+    }
 
     // SAM-72: кнопка копирования точного кода ошибки сервера в алерт.
     // Заголовок — существующая строка, новых ключей локализации не требуется.
@@ -102,11 +129,16 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
     // Возвращает true, если запрос заблокирован и слать ничего не надо.
     private func sam72PresentFloodWaitBlocked(controller: ViewController) -> Bool {
         guard let blockedUntil = self.sam72SendCodeBlockedUntil, Date() < blockedUntil else {
+            if self.sam72SendCodeBlockedUntil != nil {
+                self.sam72SendCodeBlockedUntil = nil
+                self.sam72SendCodeBlockedRawLog = nil
+            }
             return false
         }
         let remaining = max(1, Int(blockedUntil.timeIntervalSince(Date()).rounded(.up)))
+        let remainingText = String(format: "%d:%02d", remaining / 60, remaining % 60)
         let rawLog = self.sam72SendCodeBlockedRawLog ?? "[SAM-72] auth.sendCode blocked"
-        controller.present(textAlertController(sharedContext: self.sharedContext, title: nil, text: "\(self.presentationData.strings.Login_CodeFloodError) [retry in \(remaining)s]\n\(rawLog)", actions: [
+        controller.present(textAlertController(sharedContext: self.sharedContext, title: nil, text: "\(self.presentationData.strings.Login_CodeFloodError) [retry in \(remainingText)]\n\(rawLog)", actions: [
             self.sam72CopyErrorAction(rawLog: rawLog),
             TextAlertAction(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})
         ]), in: .window(.root))
