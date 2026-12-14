@@ -74,7 +74,7 @@ jobs:
           # скрипты shellcheck-чистоту не проходят и проходить не должны.
           # Глоб БЕЗ кавычек: shell сам раскрывает в список файлов. В кавычках
           # actionlint получает литерал `*.yml` и падает (прогон 47547527111).
-          /tmp/actionlint/actionlint -no-color .github/workflows/sam22-sim.yml .github/workflows/sam22-release.yml .github/workflows/ci-auto.yml .github/workflows/auto-device.yml .github/workflows/reusable-sim-build.yml .github/workflows/reusable-device-build.yml
+          /tmp/actionlint/actionlint -no-color .github/workflows/sam22-sim.yml .github/workflows/sam22-release.yml .github/workflows/ci-auto.yml .github/workflows/auto-device.yml .github/workflows/upstream-sync.yml .github/workflows/reusable-sim-build.yml .github/workflows/reusable-device-build.yml
 
       - name: Syntax-check Python tooling
         run: |

@@ -6,13 +6,13 @@ name: auto-device
 # Подпись самоподписанная: ставится сайдлоадом (TrollStore / LiveContainer /
 # AltStore), через App Store / TestFlight не встанет.
 # API id/hash берутся из секретов репозитория (см. docs/fork/ci-cd.md).
+# Собирается КАЖДЫЙ push (без фильтров по путям): правки workflow тоже проверяются.
 # Новый push отменяет недособранный прогон той же ветки (кэш Bazel тёплый,
 # следующий прогон дособирает). macOS биллится x10.
 
 on:
   push:
     branches: [dev, master]
-    paths-ignore: ['**.md', 'docs/**', 'workers/**', '.github/**', 'tools/**']
   workflow_dispatch:
 
 concurrency:

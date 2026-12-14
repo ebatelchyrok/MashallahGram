@@ -1,0 +1,123 @@
+name: upstream-sync
+
+# Устойчивость к обновлениям: раз в неделю (и вручную) вливает свежий релизный
+# тег Telegram-iOS в отдельную ветку upstream/<тег> от dev и открывает черновой PR
+# в dev. Дальше работают обычные проверки PR (pr-fast: реестр хуков, patch-layer)
+# и, после мержа, auto-device собирает IPA.
+# Конфликт слияния не маскируется: создаётся issue со списком файлов, dev не тронут.
+# Расписание работает только из workflow на ветке по умолчанию (master).
+# Необязательный секрет SYNC_PAT (личный токен): PR от встроенного токена прогона
+# не запускает чеки; с SYNC_PAT чеки на PR стартуют сами.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Upstream tag to merge (default: newest release-* tag)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_URL: https://github.com/TelegramMessenger/Telegram-iOS.git
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.SYNC_PAT || github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+          submodules: 'false'
+          token: ${{ secrets.SYNC_PAT || github.token }}
+
+      - name: Pick upstream tag
+        id: pick
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          git remote add upstream "$UPSTREAM_URL"
+          UP="$INPUT_TAG"
+          if [ -z "$UP" ]; then
+            UP=$(git ls-remote --tags --refs upstream 'release-*' | awk '{print $2}' | sed 's#refs/tags/##' | sort -V | tail -1)
+          fi
+          test -n "$UP" || { echo "no upstream release tag found"; exit 1; }
+          LAST=$(cat docs/fork/last-upstream.txt 2>/dev/null || echo none)
+          echo "upstream=$UP last=$LAST"
+          echo "up=$UP" >> "$GITHUB_OUTPUT"
+          if [ "$UP" = "$LAST" ]; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Merge upstream tag
+        id: merge
+        if: steps.pick.outputs.new == 'true'
+        env:
+          UP: ${{ steps.pick.outputs.up }}
+        run: |
+          set -euo pipefail
+          git config user.name "mashallah-sync"
+          git config user.email "mashallah-sync@users.noreply.github.com"
+          git fetch --no-tags upstream "refs/tags/$UP:refs/tags/upstream-$UP"
+          git checkout -b "upstream/$UP"
+          if git merge --no-commit --no-ff "refs/tags/upstream-$UP"; then
+            echo "conflict=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only --diff-filter=U > /tmp/conflicts.txt
+            echo "conflict=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open issue on conflict
+        if: steps.merge.outputs.conflict == 'true'
+        env:
+          UP: ${{ steps.pick.outputs.up }}
+        run: |
+          set -euo pipefail
+          {
+            echo "Слияние upstream \`$UP\` в dev даёт конфликты. Ветка не создана, dev не тронут."
+            echo
+            echo "Конфликтные файлы:"
+            sed 's/^/- /' /tmp/conflicts.txt
+            echo
+            echo "Что делать: слить тег локально в ветку от dev, разрешить конфликты (хуки форка перечислены в tools/hook-registry.txt), открыть PR в dev."
+            echo
+            echo "Прогон: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > /tmp/issue.md
+          gh issue create --title "[upstream-sync] конфликты при слиянии $UP" --body-file /tmp/issue.md
+
+      - name: Verify hooks, commit, open PR
+        if: steps.merge.outputs.conflict == 'false'
+        env:
+          UP: ${{ steps.pick.outputs.up }}
+        run: |
+          set -euo pipefail
+          echo "$UP" > docs/fork/last-upstream.txt
+          git add -A
+          # Хук мог молча пропасть при слиянии: реестр это ловит.
+          if python3 tools/check-hooks.py > /tmp/hooks.txt 2>&1; then HOOKS=ok; else HOOKS=fail; fi
+          cat /tmp/hooks.txt
+          git commit -q -m "Merge upstream $UP into dev"
+          git push -q origin "upstream/$UP"
+          {
+            echo "Автослияние upstream \`$UP\` в dev. Проверка реестра хуков: **$HOOKS**."
+            echo
+            echo '```'
+            cat /tmp/hooks.txt
+            echo '```'
+            echo
+            echo "После мержа auto-device соберёт IPA. Конфликтов нет; сборка на macOS ещё не гонялась."
+          } > /tmp/pr.md
+          gh pr create --draft --base dev --head "upstream/$UP" --title "Upstream sync: $UP" --body-file /tmp/pr.md
