@@ -20,6 +20,7 @@ import WalletContext
 import UndoUI
 import PeerNameColorScreen
 import SettingsModel
+import DebugSettingsUI
 
 /// Where a Settings row (or one of its actions) goes: today's `PeerInfoSettingsSection` (`PeerInfoScreen.swift`), for
 /// the Settings tab.
@@ -56,6 +57,7 @@ enum SettingsDestination {
     case emojiStatus
     case profileColor
     case powerSaving
+    case mashallah
     case businessSetup
     case premiumManagement
     case stars
@@ -296,6 +298,8 @@ extension SettingsScreen {
             self.push(UserAppearanceScreen(context: context, updatedPresentationData: nil))
         case .powerSaving:
             self.trimPush(energySavingSettingsScreen(context: context))
+        case .mashallah:
+            self.trimPush(mashallahSettingsController(sharedContext: context.sharedContext))
         case .businessSetup:
             guard !self.presentAccountFrozenInfoIfNeeded() else {
                 return

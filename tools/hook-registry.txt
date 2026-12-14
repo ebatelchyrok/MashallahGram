@@ -18,8 +18,14 @@ submodules/TelegramPresentationData/Sources/ComponentsThemes.swift
 submodules/TelegramPresentationData/Sources/MakePresentationTheme.swift
 submodules/TelegramPresentationData/Sources/PresentationData.swift
 submodules/TelegramPresentationData/Sources/PresentationTheme.swift
+submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift
+submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift
 submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift
+submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsActions.swift
+submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsRowViews.swift
 submodules/TelegramUI/Components/PeerSelectionController/Sources/PeerSelectionControllerNode.swift
+submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift
+submodules/TelegramUI/Components/Settings/SettingsModel/Tests/SettingsModelTests.swift
 submodules/TelegramUI/Sources/Chat/ChatMessageActionOptions.swift
 submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
 submodules/TelegramUIPreferences/Sources/ExperimentalUISettings.swift
