@@ -18,6 +18,7 @@ submodules/TelegramPresentationData/Sources/ComponentsThemes.swift
 submodules/TelegramPresentationData/Sources/MakePresentationTheme.swift
 submodules/TelegramPresentationData/Sources/PresentationData.swift
 submodules/TelegramPresentationData/Sources/PresentationTheme.swift
+submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift
 submodules/TelegramUI/Components/PeerSelectionController/Sources/PeerSelectionControllerNode.swift
 submodules/TelegramUI/Sources/Chat/ChatMessageActionOptions.swift
 submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
