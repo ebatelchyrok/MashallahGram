@@ -47,6 +47,8 @@ public struct MashallahFeatureFlags: Codable, Equatable {
     public var exteraFilters: Bool
     /// Raw values of `MashallahOption` to their stored state; see `value(_:)`.
     public var options: [String: Bool]
+    /// Reader mode for broadcast channels: the chat is shown bubble-free (flat, full width).
+    public var channelReader: Bool
 
     public init(ghostMode: Bool = false,
                 antiDelete: Bool = false,
@@ -55,7 +57,8 @@ public struct MashallahFeatureFlags: Codable, Equatable {
                 exteraForward: Bool = false,
                 exteraTranslator: Bool = false,
                 exteraFilters: Bool = false,
-                options: [String: Bool] = [:]) {
+                options: [String: Bool] = [:],
+                channelReader: Bool = false) {
         self.ghostMode = ghostMode
         self.antiDelete = antiDelete
         self.antiEdit = antiEdit
@@ -64,6 +67,7 @@ public struct MashallahFeatureFlags: Codable, Equatable {
         self.exteraTranslator = exteraTranslator
         self.exteraFilters = exteraFilters
         self.options = options
+        self.channelReader = channelReader
     }
 
     public func value(_ option: MashallahOption) -> Bool {
@@ -86,6 +90,7 @@ public struct MashallahFeatureFlags: Codable, Equatable {
         self.exteraTranslator = try container.decodeIfPresent(Bool.self, forKey: .exteraTranslator) ?? false
         self.exteraFilters = try container.decodeIfPresent(Bool.self, forKey: .exteraFilters) ?? false
         self.options = try container.decodeIfPresent([String: Bool].self, forKey: .options) ?? [:]
+        self.channelReader = try container.decodeIfPresent(Bool.self, forKey: .channelReader) ?? false
     }
 }
 
@@ -130,4 +135,5 @@ public final class MashallahFeatureGates {
     public static var ghostBlocksTyping: Bool { ghostMode && option(.ghostTyping) }
     public static var ghostBlocksStories: Bool { ghostMode && option(.ghostStories) }
     public static var ghostSilentSend: Bool { ghostMode && option(.ghostSilentSend) }
+    public static var channelReader: Bool { read(\.channelReader) }
 }

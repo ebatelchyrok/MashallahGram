@@ -6750,6 +6750,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             let experimentalUISettings: ExperimentalUISettings = sharedData.entries[ApplicationSpecificSharedDataKeys.experimentalUISettings]?.get(ExperimentalUISettings.self) ?? ExperimentalUISettings.defaultSettings
             return (themeSettings, m3OverrideFromExperimentalSettings(experimentalUISettings))
         }
+        // Mashallah: channel reader mode (broadcast channels shown bubble-free); see MashallahChannelReader.swift.
+        |> mashallahWithChannelReader(context: context, chatLocation: self.chatLocation)
         
         let accountManager = context.sharedContext.accountManager
         let currentChatTheme = Atomic<(ChatTheme?, Bool)?>(value: nil)
@@ -6772,7 +6774,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             chatWallpaper,
             externalLook
         ).startStrict(next: { [weak self] presentationData, themeSettingsAndM3, chatThemes, chatTheme, chatThemeAndDarkAppearance, chatWallpaper, externalLook in
-            let (themeSettings, m3) = themeSettingsAndM3
+            let (themeSettings, m3, mashallahReader) = themeSettingsAndM3
             if let strongSelf = self {
                 let (chatThemePreview, darkAppearancePreview) = chatThemeAndDarkAppearance
 
@@ -6791,7 +6793,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     chatThemePreview: chatThemePreview,
                     darkAppearancePreview: darkAppearancePreview,
                     isAccountPeer: strongSelf.chatLocation.peerId == strongSelf.context.account.peerId,
-                    forcesBubbleFreeMode: strongSelf.forcesBubbleFreeMode,
+                    forcesBubbleFreeMode: strongSelf.forcesBubbleFreeMode || mashallahReader,
                     forcedTheme: strongSelf.forcedTheme,
                     forcedWallpaper: strongSelf.forcedWallpaper,
                     m3: m3
