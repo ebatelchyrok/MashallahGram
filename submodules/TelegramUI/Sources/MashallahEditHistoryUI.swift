@@ -1,7 +1,6 @@
 import Foundation
 import UIKit
 import Display
-import Postbox
 import TelegramCore
 import AccountContext
 import PresentationDataUtils
@@ -9,11 +8,11 @@ import TelegramPresentationData
 import MashallahGates
 
 /// "Keep edit history": the context-menu row's visibility and the sheet that lists a message's earlier texts.
-func mashallahMessageHasEditHistory(_ message: Message) -> Bool {
+func mashallahMessageHasEditHistory(_ message: EngineMessage) -> Bool {
     return MashallahFeatureGates.antiEdit && !message.mashallahEditHistory.isEmpty
 }
 
-func mashallahPresentEditHistory(context: AccountContext, message: Message, present: @escaping (ViewController) -> Void) {
+func mashallahPresentEditHistory(context: AccountContext, message: EngineMessage, present: @escaping (ViewController) -> Void) {
     let presentationData = context.sharedContext.currentPresentationData.with { $0 }
     let formatter = DateFormatter()
     formatter.dateStyle = .short

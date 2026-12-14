@@ -49,3 +49,9 @@ public extension Message {
         return []
     }
 }
+
+public extension EngineMessage {
+    var mashallahEditHistory: [MashallahEditHistoryAttribute.Version] {
+        return self._asMessage().mashallahEditHistory
+    }
+}
