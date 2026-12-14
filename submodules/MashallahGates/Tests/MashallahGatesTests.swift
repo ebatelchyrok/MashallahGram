@@ -49,4 +49,28 @@ final class MashallahGatesTests: XCTestCase {
         XCTAssertEqual(decoded?.ghostMode, true)
         XCTAssertEqual(try JSONDecoder().decode(MashallahFeatureFlags?.self, from: Data("null".utf8)), nil)
     }
+
+    func testGhostPartsFollowMasterAndOption() {
+        MashallahFeatureGates.update(from: MashallahFeatureFlags(ghostMode: false))
+        XCTAssertFalse(MashallahFeatureGates.ghostBlocksRead)
+        MashallahFeatureGates.update(from: MashallahFeatureFlags(ghostMode: true))
+        XCTAssertTrue(MashallahFeatureGates.ghostBlocksRead)
+        XCTAssertTrue(MashallahFeatureGates.ghostBlocksOnline)
+        XCTAssertFalse(MashallahFeatureGates.ghostSilentSend)
+        var flags = MashallahFeatureFlags(ghostMode: true)
+        flags.set(.ghostRead, false)
+        flags.set(.ghostSilentSend, true)
+        MashallahFeatureGates.update(from: flags)
+        XCTAssertFalse(MashallahFeatureGates.ghostBlocksRead)
+        XCTAssertTrue(MashallahFeatureGates.ghostBlocksTyping)
+        XCTAssertTrue(MashallahFeatureGates.ghostSilentSend)
+    }
+
+    func testOptionsDecodeFromOldBlob() throws {
+        let old = Data("{\"ghostMode\":true}".utf8)
+        let decoded = try JSONDecoder().decode(MashallahFeatureFlags.self, from: old)
+        XCTAssertTrue(decoded.ghostMode)
+        XCTAssertTrue(decoded.value(.ghostRead))
+        XCTAssertFalse(decoded.value(.ghostSilentSend))
+    }
 }

@@ -1,5 +1,27 @@
 import Foundation
 
+/// Fine-grained fork options, stored by raw value in `MashallahFeatureFlags.options` so a new option needs no
+/// change to the stored shape: an absent key reads as `defaultValue`. The master switches stay the typed fields
+/// of `MashallahFeatureFlags`; an option refines one of them.
+public enum MashallahOption: String, CaseIterable {
+    // Ghost mode parts (all follow the master switch; each can be let through on its own).
+    case ghostRead
+    case ghostOnline
+    case ghostTyping
+    case ghostStories
+    /// Send every message without a notification sound while ghost mode is on.
+    case ghostSilentSend
+
+    public var defaultValue: Bool {
+        switch self {
+        case .ghostRead, .ghostOnline, .ghostTyping, .ghostStories:
+            return true
+        case .ghostSilentSend:
+            return false
+        }
+    }
+}
+
 /// Fork feature flags, stored (all default false) and latched per process.
 ///
 /// `ExperimentalUISettings.mashallah` (TelegramUIPreferences, optional so old
@@ -15,6 +37,8 @@ public struct MashallahFeatureFlags: Codable, Equatable {
     public var exteraForward: Bool
     public var exteraTranslator: Bool
     public var exteraFilters: Bool
+    /// Raw values of `MashallahOption` to their stored state; see `value(_:)`.
+    public var options: [String: Bool]
     /// Reader mode for broadcast channels: the chat is shown bubble-free (flat, full width).
     public var channelReader: Bool
 
@@ -25,6 +49,7 @@ public struct MashallahFeatureFlags: Codable, Equatable {
                 exteraForward: Bool = false,
                 exteraTranslator: Bool = false,
                 exteraFilters: Bool = false,
+                options: [String: Bool] = [:],
                 channelReader: Bool = false) {
         self.ghostMode = ghostMode
         self.antiDelete = antiDelete
@@ -33,7 +58,16 @@ public struct MashallahFeatureFlags: Codable, Equatable {
         self.exteraForward = exteraForward
         self.exteraTranslator = exteraTranslator
         self.exteraFilters = exteraFilters
+        self.options = options
         self.channelReader = channelReader
+    }
+
+    public func value(_ option: MashallahOption) -> Bool {
+        return self.options[option.rawValue] ?? option.defaultValue
+    }
+
+    public mutating func set(_ option: MashallahOption, _ value: Bool) {
+        self.options[option.rawValue] = value
     }
 
     // Resilient decode: a partial/old blob must never throw (that would reset
@@ -47,6 +81,7 @@ public struct MashallahFeatureFlags: Codable, Equatable {
         self.exteraForward = try container.decodeIfPresent(Bool.self, forKey: .exteraForward) ?? false
         self.exteraTranslator = try container.decodeIfPresent(Bool.self, forKey: .exteraTranslator) ?? false
         self.exteraFilters = try container.decodeIfPresent(Bool.self, forKey: .exteraFilters) ?? false
+        self.options = try container.decodeIfPresent([String: Bool].self, forKey: .options) ?? [:]
         self.channelReader = try container.decodeIfPresent(Bool.self, forKey: .channelReader) ?? false
     }
 }
@@ -78,5 +113,19 @@ public final class MashallahFeatureGates {
     public static var exteraForward: Bool { read(\.exteraForward) }
     public static var exteraTranslator: Bool { read(\.exteraTranslator) }
     public static var exteraFilters: Bool { read(\.exteraFilters) }
+
+    /// The state of one option, whatever its master switch says.
+    public static func option(_ option: MashallahOption) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return _flags.value(option)
+    }
+
+    // Ghost mode, part by part: the master switch AND the part's own option.
+    public static var ghostBlocksRead: Bool { ghostMode && option(.ghostRead) }
+    public static var ghostBlocksOnline: Bool { ghostMode && option(.ghostOnline) }
+    public static var ghostBlocksTyping: Bool { ghostMode && option(.ghostTyping) }
+    public static var ghostBlocksStories: Bool { ghostMode && option(.ghostStories) }
+    public static var ghostSilentSend: Bool { ghostMode && option(.ghostSilentSend) }
     public static var channelReader: Bool { read(\.channelReader) }
 }

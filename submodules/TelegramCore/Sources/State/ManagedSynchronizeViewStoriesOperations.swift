@@ -135,7 +135,7 @@ func managedSynchronizeViewStoriesOperations(postbox: Postbox, network: Network,
 
 private func pushStoriesAreSeen(postbox: Postbox, network: Network, stateManager: AccountStateManager, peer: Peer, operation: SynchronizeViewStoriesOperation, once: SyncCoreOutboxAttempt? = nil) -> Signal<Void, NoError> {
     // Mashallah ghost: drop the queued view op locally, send nothing.
-    if MashallahFeatureGates.ghostMode {
+    if MashallahFeatureGates.ghostBlocksStories {
         return .complete()
     }
     guard let inputPeer = apiInputPeer(peer) else {

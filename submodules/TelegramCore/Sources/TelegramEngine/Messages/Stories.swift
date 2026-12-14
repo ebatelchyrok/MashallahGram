@@ -2110,7 +2110,7 @@ func _internal_deleteStories(account: Account, peerId: PeerId, ids: [Int32]) -> 
 
 func _internal_markStoryAsSeen(account: Account, peerId: PeerId, id: Int32, asPinned: Bool) -> Signal<Never, NoError> {
     // Mashallah ghost: never report story views to the server; the viewer itself is unaffected.
-    if MashallahFeatureGates.ghostMode {
+    if MashallahFeatureGates.ghostBlocksStories {
         return .complete()
     }
     if asPinned {

@@ -61,6 +61,16 @@ private enum MashallahToggle: Int, CaseIterable {
     }
 }
 
+private func mashallahOptionTitle(_ option: MashallahOption) -> String {
+    switch option {
+    case .ghostRead: return "Hide read receipts"
+    case .ghostOnline: return "Hide online status"
+    case .ghostTyping: return "Hide typing"
+    case .ghostStories: return "Hide story views"
+    case .ghostSilentSend: return "Send without sound"
+    }
+}
+
 private let mashallahSeedPresets: [(name: String, argb: UInt32)] = [
     (name: "Baseline Purple", argb: 0xFF6750A4),
     (name: "Blue", argb: 0xFF0B57D0),
@@ -91,13 +101,14 @@ private final class MashallahSettingsArguments {
 private enum MashallahSettingsEntry: ItemListNodeEntry {
     case header(Int, String)
     case toggle(Int, MashallahToggle, Bool)
+    case option(Int, MashallahOption, Bool)
     case m3Enabled(Int, Bool)
     case m3Seed(Int, UInt32?)
     case footer(Int, String)
 
     var stableId: Int {
         switch self {
-        case let .header(id, _), let .toggle(id, _, _), let .m3Enabled(id, _), let .m3Seed(id, _), let .footer(id, _):
+        case let .header(id, _), let .toggle(id, _, _), let .option(id, _, _), let .m3Enabled(id, _), let .m3Seed(id, _), let .footer(id, _):
             return id
         }
     }
@@ -123,6 +134,16 @@ private enum MashallahSettingsEntry: ItemListNodeEntry {
                     var settings = settings
                     var flags = settings.mashallah ?? MashallahFeatureFlags()
                     toggle.set(value, in: &flags)
+                    settings.mashallah = flags
+                    return settings
+                }).start()
+            })
+        case let .option(_, option, value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: mashallahOptionTitle(option), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                let _ = updateExperimentalUISettingsInteractively(accountManager: arguments.sharedContext.accountManager, { settings in
+                    var settings = settings
+                    var flags = settings.mashallah ?? MashallahFeatureFlags()
+                    flags.set(option, value)
                     settings.mashallah = flags
                     return settings
                 }).start()
@@ -177,7 +198,12 @@ private func mashallahSettingsEntries(settings: ExperimentalUISettings) -> [Mash
 
     entries.append(.header(next(), "PRIVACY"))
     entries.append(.toggle(next(), .ghostMode, MashallahToggle.ghostMode.value(in: flags)))
-    entries.append(.footer(next(), "Ghost mode does not send read receipts, online status, typing or story views."))
+    entries.append(.option(next(), .ghostRead, flags.value(.ghostRead)))
+    entries.append(.option(next(), .ghostOnline, flags.value(.ghostOnline)))
+    entries.append(.option(next(), .ghostTyping, flags.value(.ghostTyping)))
+    entries.append(.option(next(), .ghostStories, flags.value(.ghostStories)))
+    entries.append(.option(next(), .ghostSilentSend, flags.value(.ghostSilentSend)))
+    entries.append(.footer(next(), "Ghost mode sends no read receipts, online status, typing or story views. Switch off a part below to let it through. Sending a message still tells the sender you read the chat."))
 
     entries.append(.header(next(), "READING"))
     entries.append(.toggle(next(), .channelReader, MashallahToggle.channelReader.value(in: flags)))
