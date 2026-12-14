@@ -2498,6 +2498,16 @@ Requests per scenario, from the code and the harness's `requestNames`. Transacti
 - **The replay itself:** 0 requests; it may start 2 account-manager transactions, a nested Postbox transaction,
   `removeCachedResources` and `storeResourceData`, none awaited.
 
+## Fork: keeping deleted messages
+
+With the fork's "Keep deleted messages" flag on (`MashallahFeatureGates.antiDelete`, default off), the replay's
+`applyDeleteMessagesWithGlobalIds` and `applyDeleteMessages` do not delete a stored **cloud** message: it gets a
+`MashallahDeletedMessageAttribute` and stays (`State/Sync/MashallahKeepDeletedMessages.swift`). Ids that name no
+stored message, and every non-cloud namespace (end-to-end encrypted chats), are deleted as before;
+`deletedMessageIds` still lists every id, so notifications are withdrawn. With the flag off both functions are
+unchanged. Not run: `--suite sync` (needs the macOS CI); a kept message that a history fill's confirmation finds
+missing is asked about again on the next fill.
+
 ## Open issues
 
 Left for the optimization task; each checked in the current code except where marked.
