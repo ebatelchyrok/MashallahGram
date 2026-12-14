@@ -121,6 +121,8 @@ public enum SettingsRow: Equatable {
     case dataAndStorage
     case appearance
     case powerSaving(isOn: Bool)
+    /// The fork's own settings screen (Settings ▸ MashallahGram).
+    case mashallah
     case language
     case premium
     case stars(showsBalance: Bool)
@@ -211,7 +213,7 @@ public func settingsSections(_ f: SettingsFacts) -> [(section: SettingsSection, 
     shortcuts.append(.chatFolders)
     rows[.shortcuts] = shortcuts
 
-    rows[.advanced] = [.notifications(warning: f.notificationsWarning), .privacy, .dataAndStorage, .appearance, .powerSaving(isOn: f.powerSavingOn), .language]
+    rows[.advanced] = [.notifications(warning: f.notificationsWarning), .privacy, .dataAndStorage, .appearance, .powerSaving(isOn: f.powerSavingOn), .mashallah, .language]
 
     var payment: [SettingsRow] = []
     let showsPremium = !f.premiumDisabled || f.contextIsPremium
