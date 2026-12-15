@@ -1544,6 +1544,17 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     })))
                 }
                 
+                // Mashallah: "Message details" row (option off: absent).
+                if mashallahMessageDetailsEnabled() {
+                    actions.append(.action(ContextMenuActionItem(text: "Message details", icon: { theme in
+                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Info"), color: theme.actionSheet.primaryTextColor)
+                    }, action: { _, f in
+                        f(.default)
+                        mashallahPresentMessageDetails(context: context, message: EngineMessage(message), present: { controller in
+                            controllerInteraction.presentController(controller, nil)
+                        })
+                    })))
+                }
                 // Mashallah: "Keep edit history" row, shown only for a message whose edits were recorded.
                 if mashallahMessageHasEditHistory(EngineMessage(message)) {
                     actions.append(.action(ContextMenuActionItem(text: "Edit history", icon: { theme in

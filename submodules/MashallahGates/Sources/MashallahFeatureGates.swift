@@ -19,12 +19,14 @@ public enum MashallahOption: String, CaseIterable {
     case hideShareButton
     /// No greeting sticker in an empty chat.
     case noGreetingSticker
+    /// A "Message details" row in the message menu.
+    case messageDetails
 
     public var defaultValue: Bool {
         switch self {
         case .ghostRead, .ghostOnline, .ghostTyping, .ghostStories:
             return true
-        case .ghostSilentSend, .showSeconds, .skipLinkWarning, .hideShareButton, .noGreetingSticker:
+        case .ghostSilentSend, .showSeconds, .skipLinkWarning, .hideShareButton, .noGreetingSticker, .messageDetails:
             return false
         }
     }

@@ -72,6 +72,7 @@ private func mashallahOptionTitle(_ option: MashallahOption) -> String {
     case .skipLinkWarning: return "Skip link warning"
     case .hideShareButton: return "Hide share button"
     case .noGreetingSticker: return "No greeting sticker"
+    case .messageDetails: return "Message details in menu"
     }
 }
 
@@ -223,6 +224,7 @@ private func mashallahSettingsEntries(settings: ExperimentalUISettings) -> [Mash
     entries.append(.option(next(), .skipLinkWarning, flags.value(.skipLinkWarning)))
     entries.append(.option(next(), .hideShareButton, flags.value(.hideShareButton)))
     entries.append(.option(next(), .noGreetingSticker, flags.value(.noGreetingSticker)))
+    entries.append(.option(next(), .messageDetails, flags.value(.messageDetails)))
     entries.append(.footer(next(), "The link warning is still shown for proxy links and links that hide their real host."))
 
     entries.append(.header(next(), "EXTRA"))
