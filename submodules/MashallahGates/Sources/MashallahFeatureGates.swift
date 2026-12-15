@@ -11,12 +11,20 @@ public enum MashallahOption: String, CaseIterable {
     case ghostStories
     /// Send every message without a notification sound while ghost mode is on.
     case ghostSilentSend
+    /// Seconds in the time under a message.
+    case showSeconds
+    /// Do not ask before opening a link whose text shows another address (never skips the proxy or login-part asks).
+    case skipLinkWarning
+    /// No share button beside channel posts and bot messages.
+    case hideShareButton
+    /// No greeting sticker in an empty chat.
+    case noGreetingSticker
 
     public var defaultValue: Bool {
         switch self {
         case .ghostRead, .ghostOnline, .ghostTyping, .ghostStories:
             return true
-        case .ghostSilentSend:
+        case .ghostSilentSend, .showSeconds, .skipLinkWarning, .hideShareButton, .noGreetingSticker:
             return false
         }
     }

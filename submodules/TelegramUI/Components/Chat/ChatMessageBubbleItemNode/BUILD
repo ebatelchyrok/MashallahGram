@@ -12,6 +12,7 @@ swift_library(
     deps = [
         "//submodules/AsyncDisplayKit",
         "//submodules/Display",
+        "//submodules/MashallahGates:MashallahGates",
         "//submodules/SSignalKit/SwiftSignalKit",
         "//submodules/Postbox",
         "//submodules/TelegramCore",
