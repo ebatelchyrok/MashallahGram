@@ -45,6 +45,8 @@ public struct MashallahFeatureFlags: Codable, Equatable {
     public var options: [String: Bool]
     /// Reader mode for broadcast channels: the chat is shown bubble-free (flat, full width).
     public var channelReader: Bool
+    /// Unified "All accounts" entry: one chat list that merges the chats of several accounts.
+    public var unifiedAccount: Bool
 
     public init(ghostMode: Bool = false,
                 antiDelete: Bool = false,
@@ -54,7 +56,8 @@ public struct MashallahFeatureFlags: Codable, Equatable {
                 exteraTranslator: Bool = false,
                 exteraFilters: Bool = false,
                 options: [String: Bool] = [:],
-                channelReader: Bool = false) {
+                channelReader: Bool = false,
+                unifiedAccount: Bool = false) {
         self.ghostMode = ghostMode
         self.antiDelete = antiDelete
         self.antiEdit = antiEdit
@@ -64,6 +67,7 @@ public struct MashallahFeatureFlags: Codable, Equatable {
         self.exteraFilters = exteraFilters
         self.options = options
         self.channelReader = channelReader
+        self.unifiedAccount = unifiedAccount
     }
 
     public func value(_ option: MashallahOption) -> Bool {
@@ -87,6 +91,7 @@ public struct MashallahFeatureFlags: Codable, Equatable {
         self.exteraFilters = try container.decodeIfPresent(Bool.self, forKey: .exteraFilters) ?? false
         self.options = try container.decodeIfPresent([String: Bool].self, forKey: .options) ?? [:]
         self.channelReader = try container.decodeIfPresent(Bool.self, forKey: .channelReader) ?? false
+        self.unifiedAccount = try container.decodeIfPresent(Bool.self, forKey: .unifiedAccount) ?? false
     }
 }
 
@@ -117,6 +122,7 @@ public final class MashallahFeatureGates {
     public static var exteraForward: Bool { read(\.exteraForward) }
     public static var exteraTranslator: Bool { read(\.exteraTranslator) }
     public static var exteraFilters: Bool { read(\.exteraFilters) }
+    public static var unifiedAccount: Bool { read(\.unifiedAccount) }
 
     /// The state of one option, whatever its master switch says.
     public static func option(_ option: MashallahOption) -> Bool {

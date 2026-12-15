@@ -18,6 +18,15 @@ final class MashallahGatesTests: XCTestCase {
         XCTAssertFalse(MashallahFeatureGates.exteraTranslator)
         XCTAssertFalse(MashallahFeatureGates.exteraFilters)
         XCTAssertFalse(MashallahFeatureGates.channelReader)
+        XCTAssertFalse(MashallahFeatureGates.unifiedAccount)
+    }
+
+    func testUnifiedAccountRoundTrip() throws {
+        MashallahFeatureGates.update(from: MashallahFeatureFlags(unifiedAccount: true))
+        XCTAssertTrue(MashallahFeatureGates.unifiedAccount)
+        let old = try JSONDecoder().decode(MashallahFeatureFlags.self, from: Data("{\"ghostMode\":true}".utf8))
+        XCTAssertFalse(old.unifiedAccount)
+        XCTAssertTrue(old.ghostMode)
     }
 
     func testChannelReaderRoundTrip() throws {

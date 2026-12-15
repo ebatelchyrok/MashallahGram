@@ -23,6 +23,7 @@ private enum MashallahToggle: Int, CaseIterable {
     case exteraTranslator
     case exteraFilters
     case channelReader
+    case unifiedAccount
 
     var title: String {
         switch self {
@@ -33,6 +34,7 @@ private enum MashallahToggle: Int, CaseIterable {
         case .exteraTranslator: return "Alternative translator"
         case .exteraFilters: return "Hide ads and stories"
         case .channelReader: return "Channel reader mode"
+        case .unifiedAccount: return "Unified account"
         }
     }
 
@@ -45,6 +47,7 @@ private enum MashallahToggle: Int, CaseIterable {
         case .exteraTranslator: return flags.exteraTranslator
         case .exteraFilters: return flags.exteraFilters
         case .channelReader: return flags.channelReader
+        case .unifiedAccount: return flags.unifiedAccount
         }
     }
 
@@ -57,6 +60,7 @@ private enum MashallahToggle: Int, CaseIterable {
         case .exteraTranslator: flags.exteraTranslator = value
         case .exteraFilters: flags.exteraFilters = value
         case .channelReader: flags.channelReader = value
+        case .unifiedAccount: flags.unifiedAccount = value
         }
     }
 }
@@ -206,6 +210,10 @@ private func mashallahSettingsEntries(settings: ExperimentalUISettings) -> [Mash
     entries.append(.option(next(), .ghostStories, flags.value(.ghostStories)))
     entries.append(.option(next(), .ghostSilentSend, flags.value(.ghostSilentSend)))
     entries.append(.footer(next(), "Ghost mode sends no read receipts, online status, typing or story views. Switch off a part below to let it through. Sending a message still tells the sender you read the chat."))
+
+    entries.append(.header(next(), "ACCOUNTS"))
+    entries.append(.toggle(next(), .unifiedAccount, MashallahToggle.unifiedAccount.value(in: flags)))
+    entries.append(.footer(next(), "Adds an \"All accounts\" entry that merges the chats of your accounts into one list. There is no limit on the number of accounts."))
 
     entries.append(.header(next(), "READING"))
     entries.append(.toggle(next(), .channelReader, MashallahToggle.channelReader.value(in: flags)))
