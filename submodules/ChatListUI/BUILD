@@ -13,6 +13,7 @@ swift_library(
     ],
     deps = [
         "//submodules/MashallahGates:MashallahGates",
+        "//submodules/MashallahUnified:MashallahUnified",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
         "//submodules/Display:Display",
