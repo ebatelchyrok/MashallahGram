@@ -68,6 +68,8 @@ private func mashallahOptionTitle(_ option: MashallahOption) -> String {
     case .ghostTyping: return "Hide typing"
     case .ghostStories: return "Hide story views"
     case .ghostSilentSend: return "Send without sound"
+    case .showSeconds: return "Seconds in message time"
+    case .skipLinkWarning: return "Skip link warning"
     }
 }
 
@@ -213,6 +215,11 @@ private func mashallahSettingsEntries(settings: ExperimentalUISettings) -> [Mash
     entries.append(.toggle(next(), .antiDelete, MashallahToggle.antiDelete.value(in: flags)))
     entries.append(.toggle(next(), .antiEdit, MashallahToggle.antiEdit.value(in: flags)))
     entries.append(.footer(next(), "Deleted messages and edits are kept only for chats seen since the app was installed."))
+
+    entries.append(.header(next(), "CHAT"))
+    entries.append(.option(next(), .showSeconds, flags.value(.showSeconds)))
+    entries.append(.option(next(), .skipLinkWarning, flags.value(.skipLinkWarning)))
+    entries.append(.footer(next(), "The link warning is still shown for proxy links and links that hide their real host."))
 
     entries.append(.header(next(), "EXTRA"))
     entries.append(.toggle(next(), .exteraForward, MashallahToggle.exteraForward.value(in: flags)))
